@@ -1,5 +1,9 @@
 ﻿import { Navigate, Route, Routes } from 'react-router-dom'
 import AppLayout from './components/layout/AppLayout'
+import LandingPage from './pages/Landing/LandingPage'
+import LoginPage from './pages/Auth/LoginPage'
+import RegisterPage from './pages/Auth/RegisterPage'
+import ForgotPasswordPage from './pages/Auth/ForgotPasswordPage'
 import DashboardPage from './pages/Dashboard/DashboardPage'
 import PaymentLinksPage from './pages/PaymentLinks/PaymentLinksPage'
 import CheckoutPage from './pages/PaymentLinks/CheckoutPage'
@@ -13,10 +17,13 @@ import SettingsPage from './pages/Settings/SettingsPage'
 export default function App() {
   return (
     <Routes>
+      <Route path="/" element={<LandingPage />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/pay/:slug" element={<CheckoutPage />} />
 
       <Route element={<AppLayout />}>
-        <Route path="/" element={<Navigate to="/dashboard" replace />} />
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/payment-links" element={<PaymentLinksPage />} />
         <Route path="/direct-requests" element={<DirectRequestsPage />} />
@@ -25,8 +32,9 @@ export default function App() {
         <Route path="/tokens" element={<TokensPage />} />
         <Route path="/withdrawals" element={<WithdrawalsPage />} />
         <Route path="/settings" element={<SettingsPage />} />
-        <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Route>
+
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )
 }
