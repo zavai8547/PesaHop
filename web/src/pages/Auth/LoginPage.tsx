@@ -25,7 +25,7 @@ export default function LoginPage() {
           id="email"
           label="Email address"
           type="email"
-          placeholder="you@example.com"
+          placeholder="youemail@example.com"
           value={email}
           onChange={setEmail}
           autoComplete="email"
