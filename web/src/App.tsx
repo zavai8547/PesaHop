@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+﻿import { Navigate, Route, Routes } from 'react-router-dom'
 
 import AppLayout from './components/layout/AppLayout'
 import AdminLayout from './components/admin/layout/AdminLayout'
@@ -20,14 +20,17 @@ import SettingsPage from './pages/Settings/SettingsPage'
 
 import AdminOverviewPage from './pages/Admin/Overview/AdminOverviewPage'
 import AdminModulePage from './pages/Admin/AdminModulePage'
+import MerchantsPage from './pages/Admin/Merchants/MerchantsPage'
+import AdminTransactionsPage from './pages/Admin/Transactions/TransactionsPage'
+import AdminWithdrawalsPage from './pages/Admin/Withdrawals/WithdrawalsPage'
+import AdminWalletsPage from './pages/Admin/Wallets/WalletsPage'
+import AdminTokensPage from './pages/Admin/Tokens/TokensPage'
+import AdminVerificationPage from './pages/Admin/Verification/VerificationPage'
+import ProvidersPage from './pages/Admin/Providers/ProvidersPage'
+import PricingPage from './pages/Admin/Pricing/PricingPage'
+import ReportsPage from './pages/Admin/Reports/ReportsPage'
 
-const adminModules = [
-  'merchants',
-  'transactions',
-  'withdrawals',
-  'wallets',
-  'tokens',
-  'verification',
+const remainingAdminModules = [
   'providers',
   'pricing',
   'reports',
@@ -39,7 +42,7 @@ const adminModules = [
 export default function App() {
   return (
     <Routes>
-      {/* Public pages */}
+      {/* Public routes */}
       <Route path="/" element={<LandingPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
@@ -58,16 +61,21 @@ export default function App() {
         <Route path="/settings" element={<SettingsPage />} />
       </Route>
 
-      {/* Administration portal */}
+      {/* Admin portal */}
       <Route path="/admin" element={<AdminLayout />}>
         <Route index element={<AdminOverviewPage />} />
+        <Route path="merchants" element={<MerchantsPage />} />
+        <Route path="transactions" element={<AdminTransactionsPage />} />
+        <Route path="withdrawals" element={<AdminWithdrawalsPage />} />
+        <Route path="wallets" element={<AdminWalletsPage />} />
+        <Route path="tokens" element={<AdminTokensPage />} />
+        <Route path="verification" element={<AdminVerificationPage />} />
+              <Route path="providers" element={<ProvidersPage />} />
+              <Route path="pricing" element={<PricingPage />} />
+              <Route path="reports" element={<ReportsPage />} />
 
-        {adminModules.map((module) => (
-          <Route
-            key={module}
-            path={module}
-            element={<AdminModulePage />}
-          />
+        {remainingAdminModules.map((module) => (
+          <Route key={module} path={module} element={<AdminModulePage />} />
         ))}
       </Route>
 
@@ -75,3 +83,4 @@ export default function App() {
     </Routes>
   )
 }
+
