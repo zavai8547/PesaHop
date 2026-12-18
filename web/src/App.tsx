@@ -17,6 +17,8 @@ import WalletPage from './pages/Wallet/WalletPage'
 import TokensPage from './pages/Tokens/TokensPage'
 import WithdrawalsPage from './pages/Withdrawals/WithdrawalsPage'
 import SettingsPage from './pages/Settings/SettingsPage'
+import ContactSupportPage from './pages/Support/ContactSupportPage'
+
 
 import AdminOverviewPage from './pages/Admin/Overview/AdminOverviewPage'
 import AdminModulePage from './pages/Admin/AdminModulePage'
@@ -29,6 +31,9 @@ import AdminVerificationPage from './pages/Admin/Verification/VerificationPage'
 import ProvidersPage from './pages/Admin/Providers/ProvidersPage'
 import PricingPage from './pages/Admin/Pricing/PricingPage'
 import ReportsPage from './pages/Admin/Reports/ReportsPage'
+import AuditLogsPage from './pages/Admin/AuditLogs/AuditLogsPage'
+import AdminUsersPage from './pages/Admin/Users/AdminUsersPage'
+import AdminSettingsPage from './pages/Admin/Settings/AdminSettingsPage'
 
 const remainingAdminModules = [
   'providers',
@@ -59,6 +64,7 @@ export default function App() {
         <Route path="/tokens" element={<TokensPage />} />
         <Route path="/withdrawals" element={<WithdrawalsPage />} />
         <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/support" element={<ContactSupportPage />} />
       </Route>
 
       {/* Admin portal */}
@@ -73,6 +79,9 @@ export default function App() {
               <Route path="providers" element={<ProvidersPage />} />
               <Route path="pricing" element={<PricingPage />} />
               <Route path="reports" element={<ReportsPage />} />
+              <Route path="audit-logs" element={<AuditLogsPage />} />
+              <Route path="users" element={<AdminUsersPage />} />
+              <Route path="settings" element={<AdminSettingsPage />} />
 
         {remainingAdminModules.map((module) => (
           <Route key={module} path={module} element={<AdminModulePage />} />
@@ -83,4 +92,8 @@ export default function App() {
     </Routes>
   )
 }
+
+
+
+
 

@@ -7,6 +7,7 @@
   Coins,
   Banknote,
   Settings,
+  LifeBuoy,
   X,
   Zap,
 } from 'lucide-react'
@@ -120,11 +121,17 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
             Our support team is here to help you.
           </p>
 
-          <button className="mt-3 text-xs font-semibold text-[#C5A15A] transition hover:text-[#E0C17E]">
+          <NavLink
+            to="/support"
+            onClick={onClose}
+            className="mt-3 inline-flex items-center gap-2 text-xs font-semibold text-[#C5A15A] transition hover:text-[#E0C17E]"
+          >
+            <LifeBuoy size={15} />
             Contact support →
-          </button>
+          </NavLink>
         </div>
       </aside>
     </>
   )
 }
+
