@@ -1,5 +1,6 @@
-﻿import { Bell, Menu, Search } from 'lucide-react'
-import { useLocation } from 'react-router-dom'
+﻿import { Bell, LogOut, Menu, Search } from 'lucide-react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { useAuth } from '../../hooks/useAuth'
 
 interface TopbarProps {
   onMenuClick: () => void
@@ -14,11 +15,27 @@ const pageNames: Record<string, string> = {
   '/tokens': 'Service Tokens',
   '/withdrawals': 'Withdrawals',
   '/settings': 'Settings',
+  '/support': 'Contact Support',
+}
+
+function getInitials(fullName?: string): string {
+  if (!fullName) return 'PH'
+  const parts = fullName.trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return 'PH'
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
 }
 
 export default function Topbar({ onMenuClick }: TopbarProps) {
   const location = useLocation()
+  const navigate = useNavigate()
+  const { user, logout } = useAuth()
   const title = pageNames[location.pathname] ?? 'Dashboard'
+
+  async function handleLogout() {
+    await logout()
+    navigate('/login', { replace: true })
+  }
 
   return (
     <header className="topbar">
@@ -28,7 +45,9 @@ export default function Topbar({ onMenuClick }: TopbarProps) {
         </button>
         <div>
           <h1 className="text-lg font-bold text-slate-900">{title}</h1>
-          <p className="hidden text-xs text-slate-500 sm:block">Welcome back. Here's what's happening today.</p>
+          <p className="hidden text-xs text-slate-500 sm:block">
+            {user ? `Welcome back, ${user.fullName}.` : "Welcome back. Here's what's happening today."}
+          </p>
         </div>
       </div>
 
@@ -43,11 +62,22 @@ export default function Topbar({ onMenuClick }: TopbarProps) {
           <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full border-2 border-white bg-emerald-500" />
         </button>
         <div className="flex items-center gap-2 border-l border-slate-200 pl-3 sm:pl-5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-100 text-sm font-bold text-emerald-800">RZ</div>
-          <div className="hidden sm:block">
-            <p className="text-sm font-semibold text-slate-800">Account owner</p>
-            <p className="text-xs text-slate-500">Administrator</p>
+          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-100 text-sm font-bold text-emerald-800">
+            {getInitials(user?.fullName)}
           </div>
+          <div className="hidden sm:block">
+            <p className="text-sm font-semibold text-slate-800">{user?.fullName ?? 'Account owner'}</p>
+            <p className="text-xs text-slate-500">{user?.businessName ?? user?.role ?? 'Merchant'}</p>
+          </div>
+          <button
+            type="button"
+            onClick={handleLogout}
+            title="Log out"
+            aria-label="Log out"
+            className="ml-1 rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-red-600"
+          >
+            <LogOut size={18} />
+          </button>
         </div>
       </div>
     </header>

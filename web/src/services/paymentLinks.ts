@@ -1,45 +1,52 @@
-﻿import type { PaymentLink } from '../types/paymentLink'
+﻿import type {
+  PagedPaymentLinks,
+  PaymentLink,
+  PublicPaymentLink,
+} from '../types/paymentLink'
+import { apiRequest } from './api'
 
-const STORAGE_KEY = 'payment-platform-links'
-
-export function getPaymentLinks(): PaymentLink[] {
-  try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]') as PaymentLink[]
-  } catch {
-    return []
-  }
+export interface CreatePaymentLinkPayload {
+  title: string
+  description: string
+  minAmount?: number
+  maxAmount?: number
 }
 
-export function savePaymentLinks(links: PaymentLink[]) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(links))
-}
-
-export function createPaymentLink(
-  data: Omit<PaymentLink, 'id' | 'slug' | 'status' | 'createdAt' | 'payments'>
-): PaymentLink {
-  const link: PaymentLink = {
-    ...data,
-    id: crypto.randomUUID(),
-    slug: crypto.randomUUID().slice(0, 8),
-    status: 'Active',
-    createdAt: new Date().toISOString(),
-    payments: 0,
-  }
-
-  savePaymentLinks([...getPaymentLinks(), link])
-  return link
-}
-
-export function updatePaymentLinkStatus(id: string) {
-  const links = getPaymentLinks().map(link =>
-    link.id === id
-      ? { ...link, status: link.status === 'Active' ? 'Inactive' as const : 'Active' as const }
-      : link
+export function fetchPaymentLinks(page = 1, pageSize = 20): Promise<PagedPaymentLinks> {
+  return apiRequest<PagedPaymentLinks>(
+    `/api/v1/payment-links?page=${page}&pageSize=${pageSize}`,
+    { method: 'GET', auth: true },
   )
-
-  savePaymentLinks(links)
 }
 
-export function deletePaymentLink(id: string) {
-  savePaymentLinks(getPaymentLinks().filter(link => link.id !== id))
+export function createPaymentLink(payload: CreatePaymentLinkPayload): Promise<PaymentLink> {
+  return apiRequest<PaymentLink>('/api/v1/payment-links', {
+    method: 'POST',
+    auth: true,
+    body: payload,
+  })
+}
+
+export function updatePaymentLinkStatus(
+  id: string,
+  status: 'Active' | 'Inactive',
+): Promise<PaymentLink> {
+  return apiRequest<PaymentLink>(`/api/v1/payment-links/${id}/status`, {
+    method: 'PATCH',
+    auth: true,
+    body: { status },
+  })
+}
+
+export function deletePaymentLink(id: string): Promise<void> {
+  return apiRequest<void>(`/api/v1/payment-links/${id}`, {
+    method: 'DELETE',
+    auth: true,
+  })
+}
+
+export function fetchPublicPaymentLink(slug: string): Promise<PublicPaymentLink> {
+  return apiRequest<PublicPaymentLink>(`/api/v1/pay/${encodeURIComponent(slug)}`, {
+    method: 'GET',
+  })
 }

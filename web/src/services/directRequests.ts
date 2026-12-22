@@ -1,38 +1,37 @@
-﻿import type { DirectRequest } from '../types/directRequest'
+﻿import type { DirectRequest, PagedDirectRequests } from '../types/directRequest'
+import { apiRequest } from './api'
 
-const STORAGE_KEY = 'payment-platform-direct-requests'
+export interface CreateDirectRequestPayload {
+  customerName: string
+  phoneNumber: string
+  amount: number
+  description: string
+}
 
-export function getDirectRequests(): DirectRequest[] {
-  try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]') as DirectRequest[]
-  } catch {
-    return []
-  }
+export function fetchDirectRequests(page = 1, pageSize = 20): Promise<PagedDirectRequests> {
+  return apiRequest<PagedDirectRequests>(
+    `/api/v1/direct-requests?page=${page}&pageSize=${pageSize}`,
+    { method: 'GET', auth: true },
+  )
 }
 
 export function createDirectRequest(
-  data: Omit<DirectRequest, 'id' | 'status' | 'createdAt'>
-): DirectRequest {
-  const request: DirectRequest = {
-    ...data,
-    id: crypto.randomUUID(),
-    status: 'Pending',
-    createdAt: new Date().toISOString(),
-  }
-
-  const requests = getDirectRequests()
-  localStorage.setItem(STORAGE_KEY, JSON.stringify([request, ...requests]))
-
-  return request
+  payload: CreateDirectRequestPayload,
+): Promise<DirectRequest> {
+  return apiRequest<DirectRequest>('/api/v1/direct-requests', {
+    method: 'POST',
+    auth: true,
+    body: payload,
+  })
 }
 
 export function updateDirectRequestStatus(
   id: string,
-  status: DirectRequest['status']
-): void {
-  const requests = getDirectRequests().map(request =>
-    request.id === id ? { ...request, status } : request
-  )
-
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(requests))
+  status: DirectRequest['status'],
+): Promise<DirectRequest> {
+  return apiRequest<DirectRequest>(`/api/v1/direct-requests/${id}/status`, {
+    method: 'PATCH',
+    auth: true,
+    body: { status },
+  })
 }

@@ -2,11 +2,13 @@
 
 import AppLayout from './components/layout/AppLayout'
 import AdminLayout from './components/admin/layout/AdminLayout'
+import ProtectedRoute from './components/auth/ProtectedRoute'
 
 import LandingPage from './pages/Landing/LandingPage'
 import LoginPage from './pages/Auth/LoginPage'
 import RegisterPage from './pages/Auth/RegisterPage'
 import ForgotPasswordPage from './pages/Auth/ForgotPasswordPage'
+import ResetPasswordPage from './pages/Auth/ResetPasswordPage'
 
 import DashboardPage from './pages/Dashboard/DashboardPage'
 import PaymentLinksPage from './pages/PaymentLinks/PaymentLinksPage'
@@ -19,9 +21,7 @@ import WithdrawalsPage from './pages/Withdrawals/WithdrawalsPage'
 import SettingsPage from './pages/Settings/SettingsPage'
 import ContactSupportPage from './pages/Support/ContactSupportPage'
 
-
 import AdminOverviewPage from './pages/Admin/Overview/AdminOverviewPage'
-import AdminModulePage from './pages/Admin/AdminModulePage'
 import MerchantsPage from './pages/Admin/Merchants/MerchantsPage'
 import AdminTransactionsPage from './pages/Admin/Transactions/TransactionsPage'
 import AdminWithdrawalsPage from './pages/Admin/Withdrawals/WithdrawalsPage'
@@ -35,15 +35,6 @@ import AuditLogsPage from './pages/Admin/AuditLogs/AuditLogsPage'
 import AdminUsersPage from './pages/Admin/Users/AdminUsersPage'
 import AdminSettingsPage from './pages/Admin/Settings/AdminSettingsPage'
 
-const remainingAdminModules = [
-  'providers',
-  'pricing',
-  'reports',
-  'audit-logs',
-  'users',
-  'settings',
-]
-
 export default function App() {
   return (
     <Routes>
@@ -52,22 +43,25 @@ export default function App() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/pay/:slug" element={<CheckoutPage />} />
 
-      {/* Merchant portal */}
-      <Route element={<AppLayout />}>
-        <Route path="/dashboard" element={<DashboardPage />} />
-        <Route path="/payment-links" element={<PaymentLinksPage />} />
-        <Route path="/direct-requests" element={<DirectRequestsPage />} />
-        <Route path="/transactions" element={<TransactionsPage />} />
-        <Route path="/wallet" element={<WalletPage />} />
-        <Route path="/tokens" element={<TokensPage />} />
-        <Route path="/withdrawals" element={<WithdrawalsPage />} />
-        <Route path="/settings" element={<SettingsPage />} />
-        <Route path="/support" element={<ContactSupportPage />} />
+      {/* Protected merchant portal */}
+      <Route element={<ProtectedRoute />}>
+        <Route element={<AppLayout />}>
+          <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/payment-links" element={<PaymentLinksPage />} />
+          <Route path="/direct-requests" element={<DirectRequestsPage />} />
+          <Route path="/transactions" element={<TransactionsPage />} />
+          <Route path="/wallet" element={<WalletPage />} />
+          <Route path="/tokens" element={<TokensPage />} />
+          <Route path="/withdrawals" element={<WithdrawalsPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/support" element={<ContactSupportPage />} />
+        </Route>
       </Route>
 
-      {/* Admin portal */}
+      {/* Admin portal (demo) */}
       <Route path="/admin" element={<AdminLayout />}>
         <Route index element={<AdminOverviewPage />} />
         <Route path="merchants" element={<MerchantsPage />} />
@@ -76,24 +70,15 @@ export default function App() {
         <Route path="wallets" element={<AdminWalletsPage />} />
         <Route path="tokens" element={<AdminTokensPage />} />
         <Route path="verification" element={<AdminVerificationPage />} />
-              <Route path="providers" element={<ProvidersPage />} />
-              <Route path="pricing" element={<PricingPage />} />
-              <Route path="reports" element={<ReportsPage />} />
-              <Route path="audit-logs" element={<AuditLogsPage />} />
-              <Route path="users" element={<AdminUsersPage />} />
-              <Route path="settings" element={<AdminSettingsPage />} />
-
-        {remainingAdminModules.map((module) => (
-          <Route key={module} path={module} element={<AdminModulePage />} />
-        ))}
+        <Route path="providers" element={<ProvidersPage />} />
+        <Route path="pricing" element={<PricingPage />} />
+        <Route path="reports" element={<ReportsPage />} />
+        <Route path="audit-logs" element={<AuditLogsPage />} />
+        <Route path="users" element={<AdminUsersPage />} />
+        <Route path="settings" element={<AdminSettingsPage />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )
 }
-
-
-
-
-
