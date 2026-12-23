@@ -9,6 +9,11 @@ export interface UserProfile {
   id: string
   fullName: string
   businessName: string
+  businessDescription?: string
+  businessEmail?: string
+  businessPhone?: string
+  businessLocation?: string
+  businessWebsite?: string
   email: string
   phoneNumber: string
   role: string

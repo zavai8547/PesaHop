@@ -1,6 +1,7 @@
 ﻿import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import AccountSettings from './AccountSettings'
 import {
-  Bell,
   Building2,
   CheckCircle2,
   LockKeyhole,
@@ -10,62 +11,7 @@ import {
 } from 'lucide-react'
 import SectionPage from '../../components/ui/SectionPage'
 
-type BusinessSettings = {
-  businessName: string
-  email: string
-  phone: string
-}
-
-type NotificationSettings = {
-  paymentSuccess: boolean
-  paymentFailed: boolean
-  withdrawalUpdates: boolean
-  lowTokenBalance: boolean
-}
-
-const SETTINGS_KEY = 'pesahop-business-settings'
-const NOTIFICATIONS_KEY = 'pesahop-notification-settings'
-
-const defaultBusiness: BusinessSettings = {
-  businessName: '',
-  email: '',
-  phone: '',
-}
-
-const defaultNotifications: NotificationSettings = {
-  paymentSuccess: true,
-  paymentFailed: true,
-  withdrawalUpdates: true,
-  lowTokenBalance: true,
-}
-
-function loadBusinessSettings(): BusinessSettings {
-  try {
-    const saved = localStorage.getItem(SETTINGS_KEY)
-    return saved ? { ...defaultBusiness, ...JSON.parse(saved) } : defaultBusiness
-  } catch {
-    return defaultBusiness
-  }
-}
-
-function loadNotificationSettings(): NotificationSettings {
-  try {
-    const saved = localStorage.getItem(NOTIFICATIONS_KEY)
-    return saved
-      ? { ...defaultNotifications, ...JSON.parse(saved) }
-      : defaultNotifications
-  } catch {
-    return defaultNotifications
-  }
-}
-
 export default function SettingsPage() {
-  const [business, setBusiness] = useState<BusinessSettings>(loadBusinessSettings)
-  const [notifications, setNotifications] =
-    useState<NotificationSettings>(loadNotificationSettings)
-
-  const [businessMessage, setBusinessMessage] = useState('')
-  const [notificationMessage, setNotificationMessage] = useState('')
   const [securityMessage, setSecurityMessage] = useState('')
   const [payoutMessage, setPayoutMessage] = useState('')
 
@@ -77,16 +23,6 @@ export default function SettingsPage() {
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
-
-  function saveBusiness() {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(business))
-    setBusinessMessage('Business profile saved on this device.')
-  }
-
-  function saveNotifications() {
-    localStorage.setItem(NOTIFICATIONS_KEY, JSON.stringify(notifications))
-    setNotificationMessage('Notification preferences saved on this device.')
-  }
 
   function handlePasswordChange() {
     if (!currentPassword || !newPassword || !confirmPassword) {
@@ -129,74 +65,7 @@ export default function SettingsPage() {
       description="Manage your business profile, preferences, notifications and account security."
     >
       <div className="space-y-6">
-        <section className="panel">
-          <div className="flex items-center gap-3">
-            <div className="rounded-xl bg-emerald-50 p-3 text-emerald-700">
-              <Building2 size={22} />
-            </div>
-            <div>
-              <h3 className="font-bold text-slate-900">Business profile</h3>
-              <p className="text-sm text-slate-500">
-                Information associated with your PesaHop account.
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-6 grid gap-4 sm:grid-cols-2">
-            <label className="form-label">
-              Business name
-              <input
-                className="form-input"
-                value={business.businessName}
-                onChange={(event) =>
-                  setBusiness({ ...business, businessName: event.target.value })
-                }
-                placeholder="Your business name"
-              />
-            </label>
-
-            <label className="form-label">
-              Contact email
-              <input
-                className="form-input"
-                type="email"
-                value={business.email}
-                onChange={(event) =>
-                  setBusiness({ ...business, email: event.target.value })
-                }
-                placeholder="you@example.com"
-              />
-            </label>
-
-            <label className="form-label">
-              Phone number
-              <input
-                className="form-input"
-                type="tel"
-                value={business.phone}
-                onChange={(event) =>
-                  setBusiness({ ...business, phone: event.target.value })
-                }
-                placeholder="+254 7XX XXX XXX"
-              />
-            </label>
-
-            <label className="form-label">
-              Country
-              <input className="form-input" value="Kenya" readOnly />
-            </label>
-          </div>
-
-          <div className="mt-5 flex flex-wrap items-center gap-3">
-            <button className="primary-button" onClick={saveBusiness}>
-              <Save size={16} />
-              Save profile
-            </button>
-            {businessMessage && (
-              <p className="text-sm text-emerald-700">{businessMessage}</p>
-            )}
-          </div>
-        </section>
+        <AccountSettings />
 
         <section className="panel">
           <div className="flex items-center gap-3">
@@ -234,65 +103,6 @@ export default function SettingsPage() {
           </p>
         </section>
 
-        <section className="panel">
-          <div className="flex items-center gap-3">
-            <div className="rounded-xl bg-amber-50 p-3 text-amber-700">
-              <Bell size={22} />
-            </div>
-            <div>
-              <h3 className="font-bold text-slate-900">Notifications</h3>
-              <p className="text-sm text-slate-500">
-                Choose which account events you want to receive updates about.
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-6 divide-y divide-slate-100">
-            {(
-              [
-                ['paymentSuccess', 'Successful payments', 'When a customer completes a payment.'],
-                ['paymentFailed', 'Failed payments', 'When a payment attempt fails.'],
-                ['withdrawalUpdates', 'Withdrawal updates', 'When a withdrawal is processed or changes status.'],
-                ['lowTokenBalance', 'Low token balance', 'When your available service tokens are running low.'],
-              ] as const
-            ).map(([key, title, description]) => (
-              <label
-                key={key}
-                className="flex cursor-pointer items-center justify-between gap-4 py-4"
-              >
-                <span>
-                  <span className="block text-sm font-semibold text-slate-800">
-                    {title}
-                  </span>
-                  <span className="mt-1 block text-xs text-slate-500">
-                    {description}
-                  </span>
-                </span>
-                <input
-                  type="checkbox"
-                  className="h-5 w-5 accent-emerald-600"
-                  checked={notifications[key]}
-                  onChange={(event) =>
-                    setNotifications({
-                      ...notifications,
-                      [key]: event.target.checked,
-                    })
-                  }
-                />
-              </label>
-            ))}
-          </div>
-
-          <div className="mt-4 flex flex-wrap items-center gap-3">
-            <button className="primary-button" onClick={saveNotifications}>
-              <Save size={16} />
-              Save preferences
-            </button>
-            {notificationMessage && (
-              <p className="text-sm text-emerald-700">{notificationMessage}</p>
-            )}
-          </div>
-        </section>
 
         <section className="panel">
           <div className="flex items-center gap-3">
@@ -453,11 +263,11 @@ export default function SettingsPage() {
           </p>
         </section>
 
-        <p className="text-xs text-slate-400">
-          Business profile and notification preferences are stored locally in
-          this browser. These settings are not yet synchronized with a PesaHop
-          account or backend.
-        </p>
+        <section className="panel">
+          <h3 className="font-bold text-slate-900">Contact support</h3>
+          <p className="mt-1 text-sm text-slate-500">Get help with your PesaHop account.</p>
+          <Link className="primary-button mt-4 inline-flex" to="/support">Contact support</Link>
+        </section>
       </div>
     </SectionPage>
   )

@@ -1,61 +1,45 @@
-﻿export type SupportCategory =
-  | 'Payments'
-  | 'Withdrawals'
-  | 'Account'
-  | 'Verification'
-  | 'Technical issue'
-  | 'Other'
+﻿import { apiRequest } from './api'
 
-export type SupportStatus = 'Open' | 'In Review' | 'Resolved'
-
+export const supportCategories = ['Account and login', 'Payments', 'Withdrawals', 'Payment links', 'Transactions', 'Wallet', 'Technical issue', 'Other'] as const
+export const supportPriorities = ['Low', 'Normal', 'High'] as const
+export type SupportCategory = typeof supportCategories[number]
+export type SupportPriority = typeof supportPriorities[number]
 export interface SupportTicket {
   id: string
-  category: SupportCategory
+  reference: string
   subject: string
-  message: string
-  transactionReference: string
-  status: SupportStatus
+  category: SupportCategory
+  priority: SupportPriority
+  status: string
+  createdAt: string
+  updatedAt: string
+}
+export interface SupportMessage {
+  id: string
+  authorType: string
+  body: string
   createdAt: string
 }
-
-export interface NewSupportTicket {
-  category: SupportCategory
-  subject: string
-  message: string
-  transactionReference: string
+export interface SupportTicketDetail {
+  ticket: SupportTicket
+  messages: SupportMessage[]
 }
-
-const STORAGE_KEY = 'pesahop_support_tickets_v1'
-
-export function getSupportTickets(): SupportTicket[] {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY)
-    return saved ? JSON.parse(saved) as SupportTicket[] : []
-  } catch {
-    return []
-  }
+export interface PagedSupportTickets {
+  items: SupportTicket[]
+  page: number
+  pageSize: number
+  totalCount: number
+  totalPages: number
 }
-
-export function createSupportTicket(
-  input: NewSupportTicket,
-): SupportTicket {
-  const tickets = getSupportTickets()
-
-  const now = new Date()
-  const datePart = now.toISOString().slice(2, 10).replace(/-/g, '')
-  const randomPart = Math.floor(1000 + Math.random() * 9000)
-
-  const ticket: SupportTicket = {
-    ...input,
-    id: `PH-${datePart}-${randomPart}`,
-    status: 'Open',
-    createdAt: now.toISOString(),
-  }
-
-  localStorage.setItem(
-    STORAGE_KEY,
-    JSON.stringify([ticket, ...tickets]),
-  )
-
-  return ticket
+export function getSupportTickets(page = 1) {
+  return apiRequest<PagedSupportTickets>('/api/v1/support/tickets?page=' + page + '&pageSize=20', { auth: true })
+}
+export function createSupportTicket(input: { subject: string; category: SupportCategory; priority: SupportPriority; message: string }) {
+  return apiRequest<SupportTicketDetail>('/api/v1/support/tickets', { method: 'POST', auth: true, body: input })
+}
+export function getSupportTicket(id: string) {
+  return apiRequest<SupportTicketDetail>('/api/v1/support/tickets/' + encodeURIComponent(id), { auth: true })
+}
+export function replyToSupportTicket(id: string, message: string) {
+  return apiRequest<SupportTicketDetail>('/api/v1/support/tickets/' + encodeURIComponent(id) + '/messages', { method: 'POST', auth: true, body: { message } })
 }
