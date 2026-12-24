@@ -80,6 +80,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null)
   }, [])
 
+  const setUserProfile = useCallback((profile: UserProfile): void => {
+    setUser(profile)
+  }, [])
+
   return (
     <AuthContext.Provider
       value={{
@@ -90,6 +94,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         register,
         logout,
         refreshProfile,
+        setUserProfile,
       }}
     >
       {children}

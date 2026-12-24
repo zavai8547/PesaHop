@@ -1,5 +1,6 @@
 import type {
   AuthTokens,
+  ChangePasswordPayload,
   LoginPayload,
   MessageResponse,
   RegisterPayload,
@@ -60,4 +61,14 @@ export function fetchCurrentProfile(): Promise<UserProfile> {
     method: 'GET',
     auth: true,
   })
+}
+
+export async function changePassword(payload: ChangePasswordPayload): Promise<AuthTokens> {
+  const tokens = await apiRequest<AuthTokens>('/api/v1/auth/change-password', {
+    method: 'POST',
+    auth: true,
+    body: payload,
+  })
+  saveTokens(tokens)
+  return tokens
 }

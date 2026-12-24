@@ -9,17 +9,17 @@ export interface UserProfile {
   id: string
   fullName: string
   businessName: string
-  businessDescription?: string
-  businessEmail?: string
-  businessPhone?: string
-  businessLocation?: string
-  businessWebsite?: string
   email: string
   phoneNumber: string
   role: string
   status?: string
   createdAt: string
   lastLoginAt?: string | null
+  businessDescription?: string
+  businessEmail?: string
+  businessPhone?: string
+  businessLocation?: string
+  businessWebsite?: string
 }
 
 export interface RegisterPayload {
@@ -42,6 +42,11 @@ export interface LoginPayload {
 
 export interface ResetPasswordPayload {
   token: string
+  newPassword: string
+}
+
+export interface ChangePasswordPayload {
+  currentPassword: string
   newPassword: string
 }
 
