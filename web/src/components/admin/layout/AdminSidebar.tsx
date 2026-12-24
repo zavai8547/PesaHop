@@ -8,6 +8,8 @@ import {
   Banknote,
   Coins,
   ShieldCheck,
+  LifeBuoy,
+  BarChart3,
   Plug,
   Tags,
   ChartNoAxesCombined,
@@ -28,12 +30,14 @@ interface AdminSidebarProps {
 const navigation = [
   {
     title: 'OVERVIEW',
+    badge: null as string | null,
     items: [
       { label: 'Dashboard', path: '/admin', icon: LayoutDashboard, end: true },
     ],
   },
   {
     title: 'PLATFORM MANAGEMENT',
+    badge: null as string | null,
     items: [
       { label: 'Merchants', path: '/admin/merchants', icon: Users },
       { label: 'Transactions', path: '/admin/transactions', icon: ArrowLeftRight },
@@ -44,7 +48,16 @@ const navigation = [
     ],
   },
   {
+    title: 'CUSTOMER SUPPORT',
+    badge: 'New' as string | null,
+    items: [
+      { label: 'Support Tickets', path: '/admin/support-tickets', icon: LifeBuoy },
+      { label: 'Support Analytics', path: '/admin/support-analytics', icon: BarChart3 },
+    ],
+  },
+  {
     title: 'CONFIGURATION',
+    badge: null as string | null,
     items: [
       { label: 'Payment providers', path: '/admin/providers', icon: Plug },
       { label: 'Fees & pricing', path: '/admin/pricing', icon: Tags },
@@ -53,6 +66,7 @@ const navigation = [
   },
   {
     title: 'ADMINISTRATION',
+    badge: null as string | null,
     items: [
       { label: 'Audit logs', path: '/admin/audit-logs', icon: ClipboardList },
       { label: 'Admin users', path: '/admin/users', icon: UserCog },
@@ -119,9 +133,16 @@ export default function AdminSidebar({ open, onClose }: AdminSidebarProps) {
         <nav className="flex-1 space-y-7 overflow-y-auto px-4 py-6">
           {navigation.map((group) => (
             <div key={group.title}>
-              <p className="mb-3 px-3 text-[10px] font-bold tracking-[1.8px] text-slate-400">
-                {group.title}
-              </p>
+              <div className="mb-3 flex items-center justify-between px-3">
+                <p className="text-[10px] font-bold tracking-[1.8px] text-slate-400">
+                  {group.title}
+                </p>
+                {group.badge && (
+                  <span className="rounded-full bg-[#C5A15A]/20 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[#E0C17E]">
+                    {group.badge}
+                  </span>
+                )}
+              </div>
 
               <div className="space-y-1">
                 {group.items.map((item) => {

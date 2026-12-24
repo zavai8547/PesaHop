@@ -1,171 +1,310 @@
-﻿import { useMemo, useState } from 'react'
-import { Search, Shield, UserPlus, Users } from 'lucide-react'
+﻿import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { Search, Shield, UserPlus, Users, UserX } from 'lucide-react'
+import { useAuth } from '../../../hooks/useAuth'
+import { ApiError } from '../../../services/api'
+import {
+  createAdminUser,
+  fetchAdminUsers,
+  updateAdminUserRole,
+  updateAdminUserStatus,
+  type AdminUserDto,
+  type AdminUserRole,
+  type AdminUsersSummaryDto,
+} from '../../../services/admin/adminApiService'
+import { formatAdminDate } from '../../../components/admin/ui/AdminPrimitives'
 
-type AdminRole = 'Super Admin' | 'Finance Admin' | 'Support Admin' | 'Compliance Admin' | 'Technical Admin'
-type AdminStatus = 'Active' | 'Invited' | 'Suspended'
-
-type AdminUser = {
-  id: string
-  name: string
-  email: string
-  role: AdminRole
-  status: AdminStatus
-  lastActive: string
-}
-
-const initialUsers: AdminUser[] = [
-  { id: 'ADM-001', name: 'System Administrator', email: 'admin@pesahop.example', role: 'Super Admin', status: 'Active', lastActive: '2026-12-09 10:35' },
-  { id: 'ADM-002', name: 'Finance Operator', email: 'finance@pesahop.example', role: 'Finance Admin', status: 'Active', lastActive: '2026-12-09 09:20' },
-  { id: 'ADM-003', name: 'Customer Support', email: 'support@pesahop.example', role: 'Support Admin', status: 'Active', lastActive: '2026-12-08 16:42' },
-  { id: 'ADM-004', name: 'Compliance Officer', email: 'compliance@pesahop.example', role: 'Compliance Admin', status: 'Active', lastActive: '2026-12-08 11:05' },
-  { id: 'ADM-005', name: 'Technical Operator', email: 'technical@pesahop.example', role: 'Technical Admin', status: 'Invited', lastActive: 'Never' },
+const roles: AdminUserRole[] = [
+  'SuperAdmin',
+  'Admin',
+  'FinanceAdmin',
+  'SupportAdmin',
+  'ComplianceAdmin',
+  'TechnicalAdmin',
 ]
 
-const roles: AdminRole[] = ['Super Admin', 'Finance Admin', 'Support Admin', 'Compliance Admin', 'Technical Admin']
-
-const roleDescriptions: Record<AdminRole, string> = {
-  'Super Admin': 'Full platform administration. Restrict to the smallest possible number of trusted people.',
-  'Finance Admin': 'Financial operations, withdrawals, wallet reviews and reconciliation workflows.',
-  'Support Admin': 'Merchant support and limited account assistance. No financial approval permissions.',
-  'Compliance Admin': 'Verification reviews, compliance cases and related records.',
-  'Technical Admin': 'Technical configuration, provider monitoring and system diagnostics.',
+const roleLabels: Record<AdminUserRole, string> = {
+  SuperAdmin: 'Super Admin',
+  Admin: 'Admin',
+  FinanceAdmin: 'Finance Admin',
+  SupportAdmin: 'Support Admin',
+  ComplianceAdmin: 'Compliance Admin',
+  TechnicalAdmin: 'Technical Admin',
 }
 
-const statusClass: Record<AdminStatus, string> = {
-  Active: 'bg-emerald-50 text-emerald-700',
-  Invited: 'bg-amber-50 text-amber-700',
-  Suspended: 'bg-red-50 text-red-700',
+const roleDescriptions: Record<AdminUserRole, string> = {
+  SuperAdmin: 'Full platform administration. Restrict to the smallest number of trusted people.',
+  Admin: 'General platform administration, merchant moderation and platform settings.',
+  FinanceAdmin: 'Financial operations, withdrawals, wallet reviews and reconciliation workflows.',
+  SupportAdmin: 'Merchant support tickets, customer replies and account assistance.',
+  ComplianceAdmin: 'Verification reviews, merchant status moderation and compliance cases.',
+  TechnicalAdmin: 'Technical configuration, provider monitoring and system diagnostics.',
+}
+
+const emptySummary: AdminUsersSummaryDto = {
+  totalCount: 0,
+  activeCount: 0,
+  suspendedCount: 0,
+  superAdminCount: 0,
 }
 
 export default function AdminUsersPage() {
-  const [users, setUsers] = useState(initialUsers)
-  const [search, setSearch] = useState('')
-  const [roleFilter, setRoleFilter] = useState('All')
-  const [showInvite, setShowInvite] = useState(false)
-  const [name, setName] = useState('')
-  const [email, setEmail] = useState('')
-  const [role, setRole] = useState<AdminRole>('Support Admin')
+  const { user: currentUser } = useAuth()
+
+  const [users, setUsers] = useState<AdminUserDto[]>([])
+  const [summary, setSummary] = useState<AdminUsersSummaryDto>(emptySummary)
+  const [page, setPage] = useState(1)
+  const [totalPages, setTotalPages] = useState(0)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
   const [message, setMessage] = useState('')
 
-  const filtered = useMemo(() => users.filter(user => {
-    const term = search.toLowerCase()
-    const matchesSearch = [user.name, user.email, user.id].some(value => value.toLowerCase().includes(term))
-    return matchesSearch && (roleFilter === 'All' || user.role === roleFilter)
-  }), [users, search, roleFilter])
+  const [search, setSearch] = useState('')
+  const [roleFilter, setRoleFilter] = useState('All')
+  const [statusFilter, setStatusFilter] = useState('All')
 
-  function inviteUser(event: React.FormEvent<HTMLFormElement>) {
+  const [showCreate, setShowCreate] = useState(false)
+  const [fullName, setFullName] = useState('')
+  const [email, setEmail] = useState('')
+  const [phoneNumber, setPhoneNumber] = useState('')
+  const [role, setRole] = useState<AdminUserRole>('SupportAdmin')
+  const [password, setPassword] = useState('')
+  const [creating, setCreating] = useState(false)
+  const [busyId, setBusyId] = useState<string | null>(null)
+
+  const reload = useCallback(async () => {
+    try {
+      const data = await fetchAdminUsers({
+        page,
+        pageSize: 20,
+        search,
+        role: roleFilter,
+        status: statusFilter,
+      })
+      setUsers(data.items)
+      setSummary(data.summary)
+      setTotalPages(data.totalPages)
+      setError('')
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Unable to load administrators.')
+    } finally {
+      setLoading(false)
+    }
+  }, [page, search, roleFilter, statusFilter])
+
+  useEffect(() => {
+    let active = true
+    const timer = window.setTimeout(() => {
+      fetchAdminUsers({
+        page,
+        pageSize: 20,
+        search,
+        role: roleFilter,
+        status: statusFilter,
+      })
+        .then((data) => {
+          if (!active) return
+          setUsers(data.items)
+          setSummary(data.summary)
+          setTotalPages(data.totalPages)
+          setError('')
+        })
+        .catch((err) => {
+          if (!active) return
+          setError(err instanceof ApiError ? err.message : 'Unable to load administrators.')
+        })
+        .finally(() => {
+          if (active) setLoading(false)
+        })
+    }, 200)
+
+    return () => {
+      active = false
+      window.clearTimeout(timer)
+    }
+  }, [page, search, roleFilter, statusFilter])
+
+  async function handleCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const cleanName = name.trim()
-    const cleanEmail = email.trim().toLowerCase()
+    setError('')
+    setMessage('')
 
-    if (!cleanName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      setMessage('Enter a name and a valid email address.')
+    const compactPhone = phoneNumber.trim().replace(/[\s-]/g, '')
+    if (!/^(?:\+254|254|0)[17]\d{8}$/.test(compactPhone)) {
+      setError('Enter a valid Kenyan mobile number, e.g. 0712345678.')
       return
     }
-    if (users.some(user => user.email.toLowerCase() === cleanEmail)) {
-      setMessage('An admin with that email already exists.')
+    if (password.length < 12 || !/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/\d/.test(password)) {
+      setError('Password must be at least 12 characters with uppercase, lowercase, and a number.')
       return
     }
 
-    setUsers(current => [...current, {
-      id: `ADM-${String(Date.now()).slice(-6)}`,
-      name: cleanName,
-      email: cleanEmail,
-      role,
-      status: 'Invited',
-      lastActive: 'Never',
-    }])
-    setName('')
-    setEmail('')
-    setRole('Support Admin')
-    setMessage('Demo invitation added. No email was sent and no account was created.')
-    setShowInvite(false)
+    setCreating(true)
+    try {
+      const created = await createAdminUser({
+        fullName: fullName.trim(),
+        email: email.trim(),
+        phoneNumber: compactPhone,
+        role,
+        password,
+      })
+      setFullName('')
+      setEmail('')
+      setPhoneNumber('')
+      setPassword('')
+      setRole('SupportAdmin')
+      setShowCreate(false)
+      setMessage(`Administrator ${created.email} created with role ${roleLabels[created.role as AdminUserRole] ?? created.role}.`)
+      await reload()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Unable to create administrator.')
+    } finally {
+      setCreating(false)
+    }
   }
 
-  function changeRole(id: string, nextRole: AdminRole) {
-    setUsers(current => current.map(user => user.id === id ? { ...user, role: nextRole } : user))
+  async function handleRoleChange(target: AdminUserDto, nextRole: AdminUserRole) {
+    if (nextRole === target.role) return
+    if (!window.confirm(`Change ${target.email} role to ${roleLabels[nextRole]}?`)) return
+
+    setError('')
+    setMessage('')
+    setBusyId(target.id)
+    try {
+      const updated = await updateAdminUserRole(target.id, nextRole)
+      setMessage(`${updated.email} role updated to ${roleLabels[updated.role as AdminUserRole] ?? updated.role}.`)
+      await reload()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Unable to update role.')
+    } finally {
+      setBusyId(null)
+    }
   }
 
-  function toggleStatus(id: string) {
-    setUsers(current => current.map(user => {
-      if (user.id !== id || user.role === 'Super Admin') return user
-      return { ...user, status: user.status === 'Suspended' ? 'Active' : 'Suspended' }
-    }))
+  async function handleStatusToggle(target: AdminUserDto) {
+    const nextStatus = target.status === 'Suspended' ? 'Active' : 'Suspended'
+    if (!window.confirm(`${nextStatus === 'Suspended' ? 'Suspend' : 'Reactivate'} ${target.email}?`)) return
+
+    setError('')
+    setMessage('')
+    setBusyId(target.id)
+    try {
+      const updated = await updateAdminUserStatus(target.id, nextStatus)
+      setMessage(`${updated.email} is now ${updated.status}.`)
+      await reload()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Unable to update status.')
+    } finally {
+      setBusyId(null)
+    }
   }
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <span className="mb-2 inline-flex rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">DEMO ACCESS CONTROL</span>
-          <h1 className="text-2xl font-bold text-slate-900">Admin users & roles</h1>
-          <p className="mt-1 text-sm text-slate-500">Preview internal administrator accounts and role assignments.</p>
+          <h1 className="text-2xl font-bold text-slate-900">Admin users &amp; roles</h1>
+          <p className="mt-1 text-sm text-slate-500">Manage internal administrator accounts, permissions and access status.</p>
         </div>
-        <button type="button" onClick={() => { setShowInvite(value => !value); setMessage('') }} className="inline-flex items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800">
+        <button
+          type="button"
+          onClick={() => { setShowCreate((v) => !v); setError(''); setMessage('') }}
+          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#0B1D35] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#122947]"
+        >
           <UserPlus size={16} /> Add admin
         </button>
       </div>
 
-      <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-        This is a frontend demonstration only. It does not invite users, create admin accounts, authenticate anyone,
-        or enforce permissions. Real roles must be checked by API policies on every protected endpoint.
-      </div>
+      {error && (
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          {error}
+        </div>
+      )}
 
-      {showInvite && (
-        <form onSubmit={inviteUser} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="font-semibold text-slate-900">Add demo administrator</h2>
-          <div className="mt-4 grid gap-4 md:grid-cols-3">
+      {message && (
+        <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+          {message}
+        </div>
+      )}
+
+      {showCreate && (
+        <form onSubmit={handleCreate} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 className="font-semibold text-slate-900">Create administrator account</h2>
+          <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             <label className="block">
               <span className="mb-1.5 block text-sm font-medium text-slate-700">Full name</span>
-              <input value={name} onChange={event => setName(event.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" required />
+              <input required minLength={2} maxLength={100} value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" />
             </label>
             <label className="block">
               <span className="mb-1.5 block text-sm font-medium text-slate-700">Email address</span>
-              <input type="email" value={email} onChange={event => setEmail(event.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" required />
+              <input required type="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" />
+            </label>
+            <label className="block">
+              <span className="mb-1.5 block text-sm font-medium text-slate-700">Mobile number</span>
+              <input required type="tel" placeholder="0712345678" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" />
             </label>
             <label className="block">
               <span className="mb-1.5 block text-sm font-medium text-slate-700">Role</span>
-              <select value={role} onChange={event => setRole(event.target.value as AdminRole)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
-                {roles.map(item => <option key={item}>{item}</option>)}
+              <select value={role} onChange={(e) => setRole(e.target.value as AdminUserRole)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                {roles.map((r) => <option key={r} value={r}>{roleLabels[r]}</option>)}
               </select>
             </label>
+            <label className="block md:col-span-2">
+              <span className="mb-1.5 block text-sm font-medium text-slate-700">Temporary password</span>
+              <input required type="password" minLength={12} maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Min 12 chars, upper, lower, and number" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" />
+            </label>
           </div>
-          {message && <p className="mt-3 text-sm text-slate-600">{message}</p>}
           <div className="mt-4 flex gap-2">
-            <button type="submit" className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white">Add demo user</button>
-            <button type="button" onClick={() => setShowInvite(false)} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600">Cancel</button>
+            <button type="submit" disabled={creating} className="rounded-lg bg-[#0B1D35] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+              {creating ? 'Creating...' : 'Create administrator'}
+            </button>
+            <button type="button" onClick={() => setShowCreate(false)} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600">
+              Cancel
+            </button>
           </div>
         </form>
       )}
 
-      {message && !showInvite && <p className="text-sm text-slate-600">{message}</p>}
-
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div className="rounded-xl border border-slate-200 bg-white p-5">
           <Users size={20} className="text-blue-600" />
-          <p className="mt-3 text-sm text-slate-500">Demo administrators</p>
-          <p className="mt-1 text-2xl font-bold text-slate-900">{users.length}</p>
+          <p className="mt-3 text-sm text-slate-500">Total administrators</p>
+          <p className="mt-1 text-2xl font-bold text-slate-900">{summary.totalCount}</p>
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-5">
           <Shield size={20} className="text-emerald-600" />
           <p className="mt-3 text-sm text-slate-500">Active accounts</p>
-          <p className="mt-1 text-2xl font-bold text-slate-900">{users.filter(user => user.status === 'Active').length}</p>
+          <p className="mt-1 text-2xl font-bold text-slate-900">{summary.activeCount}</p>
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <UserPlus size={20} className="text-amber-600" />
-          <p className="mt-3 text-sm text-slate-500">Pending invitations</p>
-          <p className="mt-1 text-2xl font-bold text-slate-900">{users.filter(user => user.status === 'Invited').length}</p>
+          <UserX size={20} className="text-red-500" />
+          <p className="mt-3 text-sm text-slate-500">Suspended</p>
+          <p className="mt-1 text-2xl font-bold text-slate-900">{summary.suspendedCount}</p>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-5">
+          <Shield size={20} className="text-[#B18A43]" />
+          <p className="mt-3 text-sm text-slate-500">Super Admins</p>
+          <p className="mt-1 text-2xl font-bold text-slate-900">{summary.superAdminCount}</p>
         </div>
       </div>
 
       <div className="flex flex-col gap-3 sm:flex-row">
         <div className="relative flex-1">
           <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search admins..." className="w-full rounded-lg border border-slate-200 py-2.5 pl-10 pr-3 text-sm outline-none focus:border-blue-500" />
+          <input
+            value={search}
+            onChange={(e) => { setSearch(e.target.value); setPage(1) }}
+            placeholder="Search admins by name, email or phone..."
+            className="w-full rounded-lg border border-slate-200 py-2.5 pl-10 pr-3 text-sm outline-none focus:border-blue-500"
+          />
         </div>
-        <select value={roleFilter} onChange={event => setRoleFilter(event.target.value)} className="rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm">
+        <select value={roleFilter} onChange={(e) => { setRoleFilter(e.target.value); setPage(1) }} className="rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm">
           <option value="All">All roles</option>
-          {roles.map(item => <option key={item}>{item}</option>)}
+          {roles.map((r) => <option key={r} value={r}>{roleLabels[r]}</option>)}
+        </select>
+        <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1) }} className="rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm">
+          <option value="All">All statuses</option>
+          <option value="Active">Active</option>
+          <option value="Suspended">Suspended</option>
         </select>
       </div>
 
@@ -177,45 +316,79 @@ export default function AdminUsersPage() {
                 <th className="px-5 py-3 font-semibold">Administrator</th>
                 <th className="px-5 py-3 font-semibold">Role</th>
                 <th className="px-5 py-3 font-semibold">Status</th>
-                <th className="px-5 py-3 font-semibold">Last active</th>
-                <th className="px-5 py-3 font-semibold">Demo actions</th>
+                <th className="px-5 py-3 font-semibold">Last login</th>
+                <th className="px-5 py-3 text-right font-semibold">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filtered.map(user => (
-                <tr key={user.id}>
-                  <td className="px-5 py-4">
-                    <p className="font-semibold text-slate-800">{user.name}</p>
-                    <p className="mt-1 text-xs text-slate-500">{user.email}</p>
-                    <p className="text-xs text-slate-400">{user.id}</p>
-                  </td>
-                  <td className="px-5 py-4">
-                    <select value={user.role} onChange={event => changeRole(user.id, event.target.value as AdminRole)} disabled={user.role === 'Super Admin'} className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs disabled:bg-slate-50 disabled:text-slate-500">
-                      {roles.map(item => <option key={item}>{item}</option>)}
-                    </select>
-                  </td>
-                  <td className="px-5 py-4"><span className={`rounded-full px-2.5 py-1 text-xs font-medium ${statusClass[user.status]}`}>{user.status}</span></td>
-                  <td className="px-5 py-4 text-slate-600">{user.lastActive}</td>
-                  <td className="px-5 py-4">
-                    <button type="button" disabled={user.role === 'Super Admin' || user.status === 'Invited'} onClick={() => toggleStatus(user.id)} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">
-                      {user.status === 'Suspended' ? 'Reactivate' : 'Suspend'}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-              {filtered.length === 0 && <tr><td colSpan={5} className="px-5 py-10 text-center text-slate-500">No administrators found.</td></tr>}
+              {loading ? (
+                <tr><td colSpan={5} className="px-5 py-10 text-center text-slate-500">Loading administrators...</td></tr>
+              ) : users.map((admin) => {
+                const isSelf = currentUser?.id === admin.id
+                return (
+                  <tr key={admin.id} className="hover:bg-slate-50/70">
+                    <td className="px-5 py-4">
+                      <p className="font-semibold text-slate-800">
+                        {admin.fullName} {isSelf && <span className="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">You</span>}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-500">{admin.email}</p>
+                      <p className="text-xs text-slate-400">{admin.phoneNumber}</p>
+                    </td>
+                    <td className="px-5 py-4">
+                      <select
+                        value={admin.role}
+                        disabled={isSelf || busyId === admin.id}
+                        onChange={(e) => void handleRoleChange(admin, e.target.value as AdminUserRole)}
+                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs disabled:bg-slate-50 disabled:text-slate-500"
+                      >
+                        {roles.map((r) => <option key={r} value={r}>{roleLabels[r]}</option>)}
+                      </select>
+                    </td>
+                    <td className="px-5 py-4">
+                      <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${admin.status === 'Active' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}`}>
+                        {admin.status}
+                      </span>
+                    </td>
+                    <td className="px-5 py-4 text-xs text-slate-600">
+                      {admin.lastLoginAt ? formatAdminDate(admin.lastLoginAt) : 'Never'}
+                    </td>
+                    <td className="px-5 py-4 text-right">
+                      <button
+                        type="button"
+                        disabled={isSelf || busyId === admin.id}
+                        onClick={() => void handleStatusToggle(admin)}
+                        className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        {admin.status === 'Suspended' ? 'Reactivate' : 'Suspend'}
+                      </button>
+                    </td>
+                  </tr>
+                )
+              })}
+              {!loading && users.length === 0 && (
+                <tr><td colSpan={5} className="px-5 py-10 text-center text-slate-500">No administrators found.</td></tr>
+              )}
             </tbody>
           </table>
         </div>
+        {totalPages > 1 && (
+          <div className="flex items-center justify-between border-t border-slate-100 px-5 py-3 text-xs text-slate-500">
+            <span>Page {page} of {totalPages}</span>
+            <div className="flex gap-2">
+              <button disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="rounded-lg border border-slate-200 px-3 py-1 font-semibold disabled:opacity-40">Previous</button>
+              <button disabled={page >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))} className="rounded-lg border border-slate-200 px-3 py-1 font-semibold disabled:opacity-40">Next</button>
+            </div>
+          </div>
+        )}
       </section>
 
       <section className="rounded-xl border border-slate-200 bg-white p-5">
         <h2 className="font-semibold text-slate-900">Role responsibilities</h2>
         <div className="mt-4 grid gap-3 md:grid-cols-2">
-          {roles.map(item => (
-            <div key={item} className="rounded-lg bg-slate-50 p-3">
-              <p className="text-sm font-semibold text-slate-800">{item}</p>
-              <p className="mt-1 text-xs leading-5 text-slate-500">{roleDescriptions[item]}</p>
+          {roles.map((r) => (
+            <div key={r} className="rounded-lg bg-slate-50 p-3">
+              <p className="text-sm font-semibold text-slate-800">{roleLabels[r]}</p>
+              <p className="mt-1 text-xs leading-5 text-slate-500">{roleDescriptions[r]}</p>
             </div>
           ))}
         </div>

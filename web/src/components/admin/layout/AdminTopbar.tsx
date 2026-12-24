@@ -14,6 +14,8 @@ const routeTitles: Record<string, string> = {
   '/admin/wallets': 'Wallets',
   '/admin/tokens': 'Tokens',
   '/admin/verification': 'Verification',
+  '/admin/support-tickets': 'Support Tickets',
+  '/admin/support-analytics': 'Support Analytics',
   '/admin/providers': 'Payment providers',
   '/admin/pricing': 'Fees & pricing',
   '/admin/reports': 'Reports',

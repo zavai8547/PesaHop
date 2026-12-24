@@ -161,3 +161,205 @@ export function resetPlatformSettings(): Promise<PlatformSettingsDto> {
     auth: true,
   })
 }
+
+export interface AdminSupportTicketSummaryDto {
+  id: string
+  reference: string
+  merchantId: string
+  merchantName: string
+  merchantEmail: string
+  subject: string
+  category: string
+  priority: 'Low' | 'Normal' | 'High' | string
+  status: 'Open' | 'In Review' | 'Resolved' | 'Closed' | string
+  messageCount: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface AdminSupportStatusCountsDto {
+  totalCount: number
+  openCount: number
+  inReviewCount: number
+  resolvedCount: number
+  closedCount: number
+}
+
+export interface PagedAdminSupportTickets {
+  items: AdminSupportTicketSummaryDto[]
+  summary: AdminSupportStatusCountsDto
+  page: number
+  pageSize: number
+  totalCount: number
+  totalPages: number
+}
+
+export interface AdminSupportMessageDto {
+  id: string
+  authorType: 'Merchant' | 'Support' | string
+  body: string
+  createdAt: string
+}
+
+export interface AdminSupportTicketDetailDto {
+  ticket: AdminSupportTicketSummaryDto
+  messages: AdminSupportMessageDto[]
+}
+
+export interface AdminSupportAnalyticsDto {
+  periodDays: number
+  counts: AdminSupportStatusCountsDto
+  resolutionRatePercent: number
+  averageMessagesPerTicket: number
+  byCategory: { category: string; count: number }[]
+  byPriority: { priority: string; count: number }[]
+  dailyTrend: { date: string; created: number; resolved: number }[]
+}
+
+export function fetchAdminSupportTickets(params: {
+  page?: number
+  pageSize?: number
+  search?: string
+  status?: string
+  category?: string
+  priority?: string
+} = {}): Promise<PagedAdminSupportTickets> {
+  const qs = new URLSearchParams()
+  qs.set('page', String(params.page ?? 1))
+  qs.set('pageSize', String(params.pageSize ?? 20))
+  if (params.search?.trim()) qs.set('search', params.search.trim())
+  if (params.status && params.status !== 'All') qs.set('status', params.status)
+  if (params.category && params.category !== 'All') qs.set('category', params.category)
+  if (params.priority && params.priority !== 'All') qs.set('priority', params.priority)
+
+  return apiRequest<PagedAdminSupportTickets>(`/api/v1/admin/support/tickets?${qs.toString()}`, {
+    method: 'GET',
+    auth: true,
+  })
+}
+
+export function fetchAdminSupportTicketById(id: string): Promise<AdminSupportTicketDetailDto> {
+  return apiRequest<AdminSupportTicketDetailDto>(`/api/v1/admin/support/tickets/${id}`, {
+    method: 'GET',
+    auth: true,
+  })
+}
+
+export function updateAdminSupportTicket(
+  id: string,
+  payload: { status?: string; priority?: string },
+): Promise<AdminSupportTicketDetailDto> {
+  return apiRequest<AdminSupportTicketDetailDto>(`/api/v1/admin/support/tickets/${id}`, {
+    method: 'PATCH',
+    auth: true,
+    body: payload,
+  })
+}
+
+export function replyToAdminSupportTicket(
+  id: string,
+  message: string,
+): Promise<AdminSupportTicketDetailDto> {
+  return apiRequest<AdminSupportTicketDetailDto>(`/api/v1/admin/support/tickets/${id}/messages`, {
+    method: 'POST',
+    auth: true,
+    body: { message },
+  })
+}
+
+export function fetchAdminSupportAnalytics(days = 30): Promise<AdminSupportAnalyticsDto> {
+  return apiRequest<AdminSupportAnalyticsDto>(`/api/v1/admin/support/analytics?days=${days}`, {
+    method: 'GET',
+    auth: true,
+  })
+}
+
+export type AdminUserRole =
+  | 'SuperAdmin'
+  | 'Admin'
+  | 'FinanceAdmin'
+  | 'SupportAdmin'
+  | 'ComplianceAdmin'
+  | 'TechnicalAdmin'
+
+export interface AdminUserDto {
+  id: string
+  fullName: string
+  email: string
+  phoneNumber: string
+  role: AdminUserRole | string
+  status: 'Active' | 'Suspended' | string
+  createdAt: string
+  lastLoginAt?: string | null
+}
+
+export interface AdminUsersSummaryDto {
+  totalCount: number
+  activeCount: number
+  suspendedCount: number
+  superAdminCount: number
+}
+
+export interface PagedAdminUsers {
+  items: AdminUserDto[]
+  summary: AdminUsersSummaryDto
+  page: number
+  pageSize: number
+  totalCount: number
+  totalPages: number
+}
+
+export interface CreateAdminUserPayload {
+  fullName: string
+  email: string
+  phoneNumber: string
+  role: AdminUserRole
+  password: string
+}
+
+export function fetchAdminUsers(params: {
+  page?: number
+  pageSize?: number
+  search?: string
+  role?: string
+  status?: string
+} = {}): Promise<PagedAdminUsers> {
+  const qs = new URLSearchParams()
+  qs.set('page', String(params.page ?? 1))
+  qs.set('pageSize', String(params.pageSize ?? 20))
+  if (params.search?.trim()) qs.set('search', params.search.trim())
+  if (params.role && params.role !== 'All') qs.set('role', params.role)
+  if (params.status && params.status !== 'All') qs.set('status', params.status)
+
+  return apiRequest<PagedAdminUsers>(`/api/v1/admin/users?${qs.toString()}`, {
+    method: 'GET',
+    auth: true,
+  })
+}
+
+export function createAdminUser(payload: CreateAdminUserPayload): Promise<AdminUserDto> {
+  return apiRequest<AdminUserDto>('/api/v1/admin/users', {
+    method: 'POST',
+    auth: true,
+    body: payload,
+  })
+}
+
+export function updateAdminUserRole(id: string, role: AdminUserRole): Promise<AdminUserDto> {
+  return apiRequest<AdminUserDto>(`/api/v1/admin/users/${id}/role`, {
+    method: 'PATCH',
+    auth: true,
+    body: { role },
+  })
+}
+
+export function updateAdminUserStatus(
+  id: string,
+  status: 'Active' | 'Suspended',
+): Promise<AdminUserDto> {
+  return apiRequest<AdminUserDto>(`/api/v1/admin/users/${id}/status`, {
+    method: 'PATCH',
+    auth: true,
+    body: { status },
+  })
+}
