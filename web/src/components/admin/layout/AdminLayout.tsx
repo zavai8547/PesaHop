@@ -21,7 +21,7 @@ export default function AdminLayout() {
         </main>
 
         <footer className="border-t border-slate-200 px-6 py-5 text-center text-xs text-slate-400">
-          PesaHop Administration · Demo interface · Financial actions are not live
+          PesaHop Administration · Merchants, Transactions &amp; Settings connected to API
         </footer>
       </div>
     </div>

@@ -1,4 +1,5 @@
-﻿import { NavLink } from 'react-router-dom'
+﻿import { NavLink, useNavigate } from 'react-router-dom'
+import { useAuth } from '../../../hooks/useAuth'
 import {
   LayoutDashboard,
   Users,
@@ -61,6 +62,21 @@ const navigation = [
 ]
 
 export default function AdminSidebar({ open, onClose }: AdminSidebarProps) {
+  const { user, logout } = useAuth()
+  const navigate = useNavigate()
+
+  const initials = (user?.fullName ?? 'SA')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('') || 'SA'
+
+  async function handleLogout() {
+    await logout()
+    navigate('/login', { replace: true })
+  }
+
   return (
     <>
       {open && (
@@ -146,13 +162,21 @@ export default function AdminSidebar({ open, onClose }: AdminSidebarProps) {
 
           <div className="mt-2 flex items-center gap-3 rounded-xl bg-white/5 p-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#C5A15A] text-sm font-bold text-[#0B1D35]">
-              SA
+              {initials}
             </div>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold">Platform Admin</p>
-              <p className="text-xs text-slate-400">Super administrator</p>
+              <p className="truncate text-sm font-semibold">{user?.fullName ?? 'Platform Admin'}</p>
+              <p className="text-xs text-slate-400">{user?.role ?? 'Administrator'}</p>
             </div>
-            <LogOut size={16} className="text-slate-400" />
+            <button
+              type="button"
+              onClick={() => void handleLogout()}
+              title="Log out"
+              aria-label="Log out"
+              className="rounded-lg p-1.5 text-slate-400 transition hover:bg-white/10 hover:text-white"
+            >
+              <LogOut size={16} />
+            </button>
           </div>
         </div>
       </aside>

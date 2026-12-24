@@ -1,6 +1,12 @@
-﻿import { useMemo, useState } from 'react'
-import type { AdminMerchant, MerchantStatus } from '../../../types/admin'
-import { adminDemoService } from '../../../services/admin/adminDemoService'
+﻿import { useCallback, useEffect, useState } from 'react'
+import type { MerchantStatus } from '../../../types/admin'
+import { ApiError } from '../../../services/api'
+import {
+  fetchAdminMerchants,
+  updateAdminMerchantStatus,
+  type AdminMerchantDto,
+  type AdminMerchantSummaryDto,
+} from '../../../services/admin/adminApiService'
 import {
   AdminEmptyState,
   AdminMetricCard,
@@ -10,40 +16,100 @@ import {
   formatKes,
 } from '../../../components/admin/ui/AdminPrimitives'
 
+const emptySummary: AdminMerchantSummaryDto = {
+  totalCount: 0,
+  activeCount: 0,
+  pendingCount: 0,
+  suspendedCount: 0,
+}
+
 export default function MerchantsPage() {
-  const [merchants, setMerchants] = useState<AdminMerchant[]>(() => adminDemoService.getMerchants())
+  const [merchants, setMerchants] = useState<AdminMerchantDto[]>([])
+  const [summary, setSummary] = useState<AdminMerchantSummaryDto>(emptySummary)
+  const [page, setPage] = useState(1)
+  const [totalPages, setTotalPages] = useState(0)
+  const [totalCount, setTotalCount] = useState(0)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [actionMessage, setActionMessage] = useState('')
+  const [updatingId, setUpdatingId] = useState<string | null>(null)
+
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('All')
-  const [selected, setSelected] = useState<AdminMerchant | null>(null)
+  const [selected, setSelected] = useState<AdminMerchantDto | null>(null)
 
-  const filtered = useMemo(() => {
-    const term = search.trim().toLowerCase()
-    return merchants.filter((merchant) => {
-      const matchesSearch =
-        !term ||
-        merchant.businessName.toLowerCase().includes(term) ||
-        merchant.ownerName.toLowerCase().includes(term) ||
-        merchant.email.toLowerCase().includes(term) ||
-        merchant.id.toLowerCase().includes(term)
+  const reload = useCallback(async (targetPage: number, term: string, status: string) => {
+    setError('')
+    try {
+      const data = await fetchAdminMerchants({
+        page: targetPage,
+        pageSize: 20,
+        search: term,
+        status,
+      })
+      setMerchants(data.items)
+      setSummary(data.summary)
+      setTotalPages(data.totalPages)
+      setTotalCount(data.totalCount)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Unable to load merchants.')
+    } finally {
+      setLoading(false)
+    }
+  }, [])
 
-      return matchesSearch && (statusFilter === 'All' || merchant.status === statusFilter)
-    })
-  }, [merchants, search, statusFilter])
+  useEffect(() => {
+    let active = true
 
-  const activeCount = merchants.filter((merchant) => merchant.status === 'Active').length
-  const pendingCount = merchants.filter((merchant) => merchant.status === 'Pending').length
-  const suspendedCount = merchants.filter((merchant) => merchant.status === 'Suspended').length
+    const timer = window.setTimeout(() => {
+      fetchAdminMerchants({
+        page,
+        pageSize: 20,
+        search,
+        status: statusFilter,
+      })
+        .then((data) => {
+          if (!active) return
+          setMerchants(data.items)
+          setSummary(data.summary)
+          setTotalPages(data.totalPages)
+          setTotalCount(data.totalCount)
+          setError('')
+        })
+        .catch((err) => {
+          if (!active) return
+          setError(err instanceof ApiError ? err.message : 'Unable to load merchants.')
+        })
+        .finally(() => {
+          if (active) setLoading(false)
+        })
+    }, 200)
 
-  function changeStatus(merchant: AdminMerchant) {
-    const nextStatus: MerchantStatus = merchant.status === 'Active' ? 'Suspended' : 'Active'
+    return () => {
+      active = false
+      window.clearTimeout(timer)
+    }
+  }, [page, search, statusFilter])
+
+  async function changeStatus(merchant: AdminMerchantDto, nextStatus: MerchantStatus) {
     const confirmed = window.confirm(
-      `DEMO ACTION: ${nextStatus.toLowerCase()} ${merchant.businessName}?`,
+      `Set ${merchant.businessName} (${merchant.email}) status to ${nextStatus}?`,
     )
     if (!confirmed) return
 
-    const updated = adminDemoService.updateMerchantStatus(merchant.id, nextStatus)
-    setMerchants(updated)
-    setSelected(updated.find((item) => item.id === merchant.id) ?? null)
+    setError('')
+    setActionMessage('')
+    setUpdatingId(merchant.id)
+    try {
+      const updated = await updateAdminMerchantStatus(merchant.id, nextStatus)
+      setSelected(updated)
+      setActionMessage(`${updated.businessName} is now ${updated.status}.`)
+      await reload(page, search, statusFilter)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Unable to update merchant status.')
+    } finally {
+      setUpdatingId(null)
+    }
   }
 
   return (
@@ -51,31 +117,44 @@ export default function MerchantsPage() {
       <AdminPageHeader
         title="Merchant Management"
         description="Review merchant accounts, monitor activity and manage account status."
-        action={
-          <span className="inline-flex w-fit rounded-full bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-700">
-            DEMO DATA
-          </span>
-        }
       />
 
+      {error && (
+        <div role="alert" className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {error}
+        </div>
+      )}
+
+      {actionMessage && (
+        <div role="status" className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          {actionMessage}
+        </div>
+      )}
+
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <AdminMetricCard label="Total merchants" value={String(merchants.length)} detail="All registered demo accounts" />
-        <AdminMetricCard label="Active merchants" value={String(activeCount)} />
-        <AdminMetricCard label="Pending review" value={String(pendingCount)} />
-        <AdminMetricCard label="Suspended" value={String(suspendedCount)} />
+        <AdminMetricCard label="Total accounts" value={String(summary.totalCount)} detail="Registered in MySQL" />
+        <AdminMetricCard label="Active" value={String(summary.activeCount)} />
+        <AdminMetricCard label="Pending review" value={String(summary.pendingCount)} />
+        <AdminMetricCard label="Suspended" value={String(summary.suspendedCount)} />
       </div>
 
       <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row">
           <input
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search business, owner, email or merchant ID..."
+            onChange={(event) => {
+              setSearch(event.target.value)
+              setPage(1)
+            }}
+            placeholder="Search business, owner, email or phone..."
             className="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-slate-400"
           />
           <select
             value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value)}
+            onChange={(event) => {
+              setStatusFilter(event.target.value)
+              setPage(1)
+            }}
             className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none"
           >
             <option value="All">All statuses</option>
@@ -92,18 +171,20 @@ export default function MerchantsPage() {
                 <th className="px-5 py-3 font-semibold">Merchant</th>
                 <th className="px-5 py-3 font-semibold">Contact</th>
                 <th className="px-5 py-3 font-semibold">Transactions</th>
-                <th className="px-5 py-3 font-semibold">Volume</th>
+                <th className="px-5 py-3 font-semibold">Successful Volume</th>
                 <th className="px-5 py-3 font-semibold">Status</th>
                 <th className="px-5 py-3 text-right font-semibold">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filtered.map((merchant) => (
+              {loading ? (
+                <tr><td colSpan={6}><AdminEmptyState message="Loading merchants..." /></td></tr>
+              ) : merchants.map((merchant) => (
                 <tr key={merchant.id} className="hover:bg-slate-50/70">
                   <td className="px-5 py-4">
                     <button onClick={() => setSelected(merchant)} className="text-left">
                       <span className="block font-semibold text-slate-900 hover:underline">{merchant.businessName}</span>
-                      <span className="mt-1 block text-xs text-slate-500">{merchant.id} · {merchant.ownerName}</span>
+                      <span className="mt-1 block text-xs text-slate-500">{merchant.ownerName}</span>
                     </button>
                   </td>
                   <td className="px-5 py-4">
@@ -123,14 +204,34 @@ export default function MerchantsPage() {
                   </td>
                 </tr>
               ))}
-              {filtered.length === 0 && (
+              {!loading && merchants.length === 0 && (
                 <tr><td colSpan={6}><AdminEmptyState message="No merchants match your search." /></td></tr>
               )}
             </tbody>
           </table>
         </div>
-        <div className="border-t border-slate-100 px-5 py-3 text-xs text-slate-500">
-          Showing {filtered.length} of {merchants.length} merchants
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3 text-xs text-slate-500">
+          <span>Showing {merchants.length} of {totalCount} matching accounts</span>
+          {totalPages > 1 && (
+            <div className="flex items-center gap-2">
+              <span>Page {page} of {totalPages}</span>
+              <button
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="rounded-lg border border-slate-200 px-3 py-1 font-semibold disabled:opacity-40"
+              >
+                Previous
+              </button>
+              <button
+                disabled={page >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                className="rounded-lg border border-slate-200 px-3 py-1 font-semibold disabled:opacity-40"
+              >
+                Next
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -139,11 +240,11 @@ export default function MerchantsPage() {
           <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl" onClick={(event) => event.stopPropagation()}>
             <div className="flex items-start justify-between gap-4">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{selected.id}</p>
+                <p className="font-mono text-xs font-semibold uppercase tracking-wide text-slate-400">{selected.id}</p>
                 <h2 className="mt-1 text-xl font-bold text-slate-900">{selected.businessName}</h2>
                 <p className="mt-1 text-sm text-slate-500">Merchant account details</p>
               </div>
-              <button onClick={() => setSelected(null)} className="rounded-lg px-2 py-1 text-slate-500 hover:bg-slate-100">✕</button>
+              <button onClick={() => setSelected(null)} className="rounded-lg px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label="Close">✕</button>
             </div>
 
             <div className="mt-5 grid grid-cols-2 gap-3">
@@ -160,7 +261,7 @@ export default function MerchantsPage() {
                 <p className="mt-2 text-lg font-bold text-slate-900">{selected.totalTransactions}</p>
               </div>
               <div className="rounded-lg bg-slate-50 p-3">
-                <p className="text-xs text-slate-500">Total volume</p>
+                <p className="text-xs text-slate-500">Successful volume</p>
                 <p className="mt-2 text-lg font-bold text-slate-900">{formatKes(selected.totalVolume)}</p>
               </div>
             </div>
@@ -170,25 +271,32 @@ export default function MerchantsPage() {
               <p><span className="text-slate-500">Email:</span> {selected.email}</p>
               <p><span className="text-slate-500">Phone:</span> {selected.phone}</p>
               <p><span className="text-slate-500">Country:</span> {selected.country}</p>
+              <p><span className="text-slate-500">Last login:</span> {selected.lastLoginAt ? formatAdminDate(selected.lastLoginAt) : 'Never'}</p>
             </div>
 
             <div className="mt-6 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-4">
               <button onClick={() => setSelected(null)} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700">
                 Close
               </button>
-              {selected.status !== 'Pending' && (
+              {selected.status !== 'Active' && (
                 <button
-                  onClick={() => changeStatus(selected)}
-                  className={`rounded-lg px-4 py-2 text-sm font-semibold text-white ${selected.status === 'Active' ? 'bg-red-600 hover:bg-red-700' : 'bg-emerald-600 hover:bg-emerald-700'}`}
+                  disabled={updatingId === selected.id}
+                  onClick={() => void changeStatus(selected, 'Active')}
+                  className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
                 >
-                  {selected.status === 'Active' ? 'Suspend merchant' : 'Reactivate merchant'}
+                  {updatingId === selected.id ? 'Updating...' : 'Activate merchant'}
                 </button>
               )}
-              {selected.status === 'Pending' && (
-                <span className="self-center text-xs text-slate-500">Verification workflow will be added in the next batch.</span>
+              {selected.status !== 'Suspended' && (
+                <button
+                  disabled={updatingId === selected.id}
+                  onClick={() => void changeStatus(selected, 'Suspended')}
+                  className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+                >
+                  {updatingId === selected.id ? 'Updating...' : 'Suspend merchant'}
+                </button>
               )}
             </div>
-            <p className="mt-3 text-xs text-amber-700">Demo only. This action changes local browser data, not a real merchant account.</p>
           </div>
         </div>
       )}

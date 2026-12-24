@@ -3,6 +3,7 @@
 import AppLayout from './components/layout/AppLayout'
 import AdminLayout from './components/admin/layout/AdminLayout'
 import ProtectedRoute from './components/auth/ProtectedRoute'
+import AdminRoute from './components/auth/AdminRoute'
 
 import LandingPage from './pages/Landing/LandingPage'
 import LoginPage from './pages/Auth/LoginPage'
@@ -61,21 +62,23 @@ export default function App() {
         </Route>
       </Route>
 
-      {/* Admin portal (demo) */}
-      <Route path="/admin" element={<AdminLayout />}>
-        <Route index element={<AdminOverviewPage />} />
-        <Route path="merchants" element={<MerchantsPage />} />
-        <Route path="transactions" element={<AdminTransactionsPage />} />
-        <Route path="withdrawals" element={<AdminWithdrawalsPage />} />
-        <Route path="wallets" element={<AdminWalletsPage />} />
-        <Route path="tokens" element={<AdminTokensPage />} />
-        <Route path="verification" element={<AdminVerificationPage />} />
-        <Route path="providers" element={<ProvidersPage />} />
-        <Route path="pricing" element={<PricingPage />} />
-        <Route path="reports" element={<ReportsPage />} />
-        <Route path="audit-logs" element={<AuditLogsPage />} />
-        <Route path="users" element={<AdminUsersPage />} />
-        <Route path="settings" element={<AdminSettingsPage />} />
+      {/* Protected admin portal */}
+      <Route element={<AdminRoute />}>
+        <Route path="/admin" element={<AdminLayout />}>
+          <Route index element={<AdminOverviewPage />} />
+          <Route path="merchants" element={<MerchantsPage />} />
+          <Route path="transactions" element={<AdminTransactionsPage />} />
+          <Route path="withdrawals" element={<AdminWithdrawalsPage />} />
+          <Route path="wallets" element={<AdminWalletsPage />} />
+          <Route path="tokens" element={<AdminTokensPage />} />
+          <Route path="verification" element={<AdminVerificationPage />} />
+          <Route path="providers" element={<ProvidersPage />} />
+          <Route path="pricing" element={<PricingPage />} />
+          <Route path="reports" element={<ReportsPage />} />
+          <Route path="audit-logs" element={<AuditLogsPage />} />
+          <Route path="users" element={<AdminUsersPage />} />
+          <Route path="settings" element={<AdminSettingsPage />} />
+        </Route>
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />
