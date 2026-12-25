@@ -363,3 +363,110 @@ export function updateAdminUserStatus(
     body: { status },
   })
 }
+
+export interface AdminTokenAccountDto {
+  merchantId: string
+  merchantName: string
+  merchantEmail: string
+  balance: number
+  totalAwarded: number
+  totalPurchased: number
+  totalConsumed: number
+  totalRefunded: number
+  updatedAt: string
+}
+
+export interface AdminTokensSummaryDto {
+  totalAccounts: number
+  totalBalance: number
+  totalAwarded: number
+  totalPurchased: number
+  totalConsumed: number
+}
+
+export interface PagedAdminTokenAccounts {
+  items: AdminTokenAccountDto[]
+  summary: AdminTokensSummaryDto
+  page: number
+  pageSize: number
+  totalCount: number
+  totalPages: number
+}
+
+export interface AdminTokenActivityDto {
+  id: string
+  merchantId: string
+  merchantName: string
+  reference: string
+  type: 'WelcomeBonus' | 'Purchase' | 'Usage' | 'Refund' | 'Adjustment' | string
+  amount: number
+  balanceAfter: number
+  description: string
+  status: string
+  createdByUserId?: string | null
+  createdAt: string
+}
+
+export interface PagedAdminTokenActivity {
+  items: AdminTokenActivityDto[]
+  page: number
+  pageSize: number
+  totalCount: number
+  totalPages: number
+}
+
+export interface AdjustAdminTokensPayload {
+  amount: number
+  reason: string
+  idempotencyKey?: string
+}
+
+export function fetchAdminTokenAccounts(params: {
+  page?: number
+  pageSize?: number
+  search?: string
+} = {}): Promise<PagedAdminTokenAccounts> {
+  const qs = new URLSearchParams()
+  qs.set('page', String(params.page ?? 1))
+  qs.set('pageSize', String(params.pageSize ?? 20))
+  if (params.search?.trim()) qs.set('search', params.search.trim())
+
+  return apiRequest<PagedAdminTokenAccounts>(`/api/v1/admin/tokens?${qs.toString()}`, {
+    method: 'GET',
+    auth: true,
+  })
+}
+
+export function fetchAdminTokenActivity(params: {
+  page?: number
+  pageSize?: number
+  search?: string
+  type?: string
+  merchantId?: string
+} = {}): Promise<PagedAdminTokenActivity> {
+  const qs = new URLSearchParams()
+  qs.set('page', String(params.page ?? 1))
+  qs.set('pageSize', String(params.pageSize ?? 20))
+  if (params.search?.trim()) qs.set('search', params.search.trim())
+  if (params.type && params.type !== 'All') qs.set('type', params.type)
+  if (params.merchantId) qs.set('merchantId', params.merchantId)
+
+  return apiRequest<PagedAdminTokenActivity>(`/api/v1/admin/tokens/activity?${qs.toString()}`, {
+    method: 'GET',
+    auth: true,
+  })
+}
+
+export function adjustAdminMerchantTokens(
+  merchantId: string,
+  payload: AdjustAdminTokensPayload,
+): Promise<AdminTokenAccountDto> {
+  return apiRequest<AdminTokenAccountDto>(`/api/v1/admin/tokens/${merchantId}/adjust`, {
+    method: 'POST',
+    auth: true,
+    body: {
+      ...payload,
+      idempotencyKey: payload.idempotencyKey ?? crypto.randomUUID(),
+    },
+  })
+}

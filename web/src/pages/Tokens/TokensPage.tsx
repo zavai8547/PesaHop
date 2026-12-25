@@ -1,4 +1,4 @@
-﻿import { useMemo, useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 import {
   Coins,
   ShoppingCart,
@@ -10,99 +10,23 @@ import {
   Download,
   CheckCircle2,
   AlertTriangle,
+  Gift,
+  ChevronLeft,
+  ChevronRight,
+  RefreshCw,
   X,
 } from 'lucide-react'
 import SectionPage from '../../components/ui/SectionPage'
+import { ApiError } from '../../services/api'
+import {
+  fetchMerchantTokens,
+  purchaseDemoTokens,
+  simulateTokenRefund,
+  simulateTokenUsage,
+  type MerchantTokensResponse,
+} from '../../services/tokens'
 
-type TokenActivity = {
-  id: string
-  description: string
-  reference: string
-  date: string
-  amount: number
-  type: 'Purchase' | 'Usage' | 'Refund'
-  status: 'Completed' | 'Pending' | 'Failed'
-}
-
-const STORAGE_KEY = 'pesahop-token-data'
-
-const initialActivities: TokenActivity[] = [
-  {
-    id: 'TOK-001',
-    description: 'Token package purchase',
-    reference: 'PUR-001',
-    date: 'Today, 10:30 AM',
-    amount: 1000,
-    type: 'Purchase',
-    status: 'Completed',
-  },
-  {
-    id: 'TOK-002',
-    description: 'Payment link creation',
-    reference: 'LNK-00182',
-    date: 'Today, 09:45 AM',
-    amount: 1,
-    type: 'Usage',
-    status: 'Completed',
-  },
-  {
-    id: 'TOK-003',
-    description: 'STK Push initiation',
-    reference: 'STK-00181',
-    date: 'Yesterday',
-    amount: 1,
-    type: 'Usage',
-    status: 'Completed',
-  },
-  {
-    id: 'TOK-004',
-    description: 'Failed STK Push refund',
-    reference: 'STK-00180',
-    date: 'Yesterday',
-    amount: 1,
-    type: 'Refund',
-    status: 'Completed',
-  },
-]
-
-type TokenData = {
-  balance: number
-  purchased: number
-  consumed: number
-  activities: TokenActivity[]
-}
-
-const initialData: TokenData = {
-  balance: 2450,
-  purchased: 5000,
-  consumed: 2550,
-  activities: initialActivities,
-}
-
-function loadTokenData(): TokenData {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY)
-    if (!saved) return initialData
-
-    const parsed = JSON.parse(saved) as TokenData
-
-    if (
-      typeof parsed.balance !== 'number' ||
-      typeof parsed.purchased !== 'number' ||
-      typeof parsed.consumed !== 'number' ||
-      !Array.isArray(parsed.activities)
-    ) {
-      return initialData
-    }
-
-    return parsed
-  } catch {
-    return initialData
-  }
-}
-
-const formatNumber = (value: number) =>
-  value.toLocaleString('en-KE')
+const formatNumber = (value: number) => value.toLocaleString('en-KE')
 
 const formatCurrency = (value: number) =>
   `KES ${value.toLocaleString('en-KE', {
@@ -110,123 +34,192 @@ const formatCurrency = (value: number) =>
     maximumFractionDigits: 2,
   })}`
 
+const formatDateTime = (iso: string) => {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return iso
+  return date.toLocaleString('en-KE', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  })
+}
+
+function formatEntryType(type: string) {
+  if (type === 'WelcomeBonus') return 'Welcome Bonus'
+  return type
+}
+
+function entryTypeBadgeClass(type: string) {
+  switch (type) {
+    case 'WelcomeBonus':
+      return 'bg-violet-50 text-violet-700'
+    case 'Purchase':
+      return 'bg-emerald-50 text-emerald-700'
+    case 'Refund':
+      return 'bg-blue-50 text-blue-700'
+    case 'Adjustment':
+      return 'bg-amber-50 text-amber-700'
+    default:
+      return 'bg-slate-100 text-slate-700'
+  }
+}
+
 export default function TokensPage() {
-  const [data, setData] = useState<TokenData>(() => loadTokenData())
+  const [response, setResponse] = useState<MerchantTokensResponse | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [customAmount, setCustomAmount] = useState('')
+  const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('All')
+  const [page, setPage] = useState(1)
+  const [reloadTick, setReloadTick] = useState(0)
+  const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [messageType, setMessageType] = useState<'success' | 'error'>('success')
 
-  const saveData = (next: TokenData) => {
-    setData(next)
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+  useEffect(() => {
+    let active = true
+
+    fetchMerchantTokens({
+      page,
+      pageSize: 20,
+      search,
+      type: filter,
+    })
+      .then((data) => {
+        if (!active) return
+        setResponse(data)
+        setLoadError('')
+      })
+      .catch((error: unknown) => {
+        if (!active) return
+        setLoadError(
+          error instanceof ApiError
+            ? error.message
+            : 'Unable to load your service token balance.',
+        )
+      })
+      .finally(() => {
+        if (!active) return
+        setLoading(false)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [page, search, filter, reloadTick])
+
+  const triggerReload = () => {
+    setReloadTick((prev) => prev + 1)
   }
 
-  const purchaseTokens = (amount: number) => {
-    if (!Number.isInteger(amount) || amount < 1) {
+  const handleSearchSubmit = (event: React.FormEvent) => {
+    event.preventDefault()
+    setPage(1)
+    setSearch(searchInput.trim())
+  }
+
+  const handleFilterChange = (nextFilter: string) => {
+    setPage(1)
+    setFilter(nextFilter)
+  }
+
+  const showError = (error: unknown, fallback: string) => {
+    setMessageType('error')
+    setMessage(error instanceof ApiError ? error.message : fallback)
+  }
+
+  const handlePurchaseTokens = async (amount: number) => {
+    if (!Number.isInteger(amount) || amount < 1 || amount > 100_000) {
       setMessageType('error')
-      setMessage('Enter a valid token purchase amount.')
+      setMessage('Enter a whole token amount between 1 and 100,000.')
       return
     }
 
-    const activity: TokenActivity = {
-      id: `TOK-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
-      description: `Purchase of ${formatNumber(amount)} tokens`,
-      reference: `PUR-${crypto.randomUUID().slice(0, 6).toUpperCase()}`,
-      date: new Date().toLocaleString(),
-      amount,
-      type: 'Purchase',
-      status: 'Pending',
+    setBusy(true)
+    setMessage('')
+    try {
+      await purchaseDemoTokens(amount, crypto.randomUUID())
+      setMessageType('success')
+      setMessage(
+        `${formatNumber(amount)} demo tokens added to your balance. No real payment was collected.`,
+      )
+      setCustomAmount('')
+      setPage(1)
+      triggerReload()
+    } catch (error) {
+      showError(error, 'Unable to purchase demo tokens.')
+    } finally {
+      setBusy(false)
     }
-
-    saveData({
-      ...data,
-      balance: data.balance + amount,
-      purchased: data.purchased + amount,
-      activities: [activity, ...data.activities],
-    })
-
-    setMessageType('success')
-    setMessage(
-      `${formatNumber(amount)} demo tokens added to your balance. No real payment was collected.`,
-    )
-    setCustomAmount('')
   }
 
-  const simulateUsage = (description: string) => {
-    if (data.balance < 1) {
-      setMessageType('error')
-      setMessage('Insufficient tokens. Purchase more tokens to continue.')
-      return
+  const handleSimulateUsage = async (description: string) => {
+    setBusy(true)
+    setMessage('')
+    try {
+      await simulateTokenUsage(description)
+      setMessageType('success')
+      setMessage('One demo token deducted successfully.')
+      setPage(1)
+      triggerReload()
+    } catch (error) {
+      showError(error, 'Unable to deduct a demo token.')
+    } finally {
+      setBusy(false)
     }
-
-    const activity: TokenActivity = {
-      id: `TOK-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
-      description,
-      reference: `USE-${Date.now().toString().slice(-6)}`,
-      date: new Date().toLocaleString(),
-      amount: 1,
-      type: 'Usage',
-      status: 'Completed',
-    }
-
-    saveData({
-      ...data,
-      balance: data.balance - 1,
-      consumed: data.consumed + 1,
-      activities: [activity, ...data.activities],
-    })
-
-    setMessageType('success')
-    setMessage('One demo token deducted successfully.')
   }
 
-  const simulateRefund = () => {
-    const activity: TokenActivity = {
-      id: `TOK-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
-      description: 'Refund for rejected initiation',
-      reference: `REF-${Date.now().toString().slice(-6)}`,
-      date: new Date().toLocaleString(),
-      amount: 1,
-      type: 'Refund',
-      status: 'Completed',
+  const handleSimulateRefund = async () => {
+    setBusy(true)
+    setMessage('')
+    try {
+      await simulateTokenRefund()
+      setMessageType('success')
+      setMessage('One demo token refunded to your balance.')
+      setPage(1)
+      triggerReload()
+    } catch (error) {
+      showError(error, 'Unable to refund a demo token.')
+    } finally {
+      setBusy(false)
     }
-
-    saveData({
-      ...data,
-      balance: data.balance + 1,
-      consumed: Math.max(0, data.consumed - 1),
-      activities: [activity, ...data.activities],
-    })
-
-    setMessageType('success')
-    setMessage('One demo token refunded to your balance.')
   }
 
-  const filteredActivities = useMemo(() => {
-    return data.activities.filter((activity) => {
-      const matchesFilter = filter === 'All' || activity.type === filter
-      const query = search.toLowerCase()
+  const account = response?.account
+  const items = response?.items ?? []
+  const totalPages = response?.totalPages ?? 0
+  const totalCount = response?.totalCount ?? 0
 
-      const matchesSearch =
-        activity.description.toLowerCase().includes(query) ||
-        activity.reference.toLowerCase().includes(query) ||
-        activity.id.toLowerCase().includes(query)
-
-      return matchesFilter && matchesSearch
-    })
-  }, [data.activities, filter, search])
+  const balance = account?.balance ?? 0
+  const totalAwarded = account?.totalAwarded ?? 0
+  const totalPurchased = account?.totalPurchased ?? 0
+  const totalConsumed = account?.totalConsumed ?? 0
+  const totalRefunded = account?.totalRefunded ?? 0
+  const pricePerToken = account?.pricePerTokenKes ?? 1
+  const lowBalanceThreshold = account?.lowBalanceThreshold ?? 100
+  const totalCredits = totalAwarded + totalPurchased + totalRefunded
+  const lowBalance = !loading && account !== undefined && balance < lowBalanceThreshold
 
   const exportCSV = () => {
-    const headers = ['ID', 'Description', 'Reference', 'Date', 'Type', 'Tokens', 'Status']
-    const rows = filteredActivities.map((item) => [
+    const headers = [
+      'ID',
+      'Description',
+      'Reference',
+      'Date',
+      'Type',
+      'Tokens',
+      'Balance After',
+      'Status',
+    ]
+    const rows = items.map((item) => [
       item.id,
       item.description,
       item.reference,
-      item.date,
-      item.type,
+      item.createdAt,
+      formatEntryType(item.type),
       item.amount,
+      item.balanceAfter,
       item.status,
     ])
 
@@ -245,38 +238,57 @@ export default function TokensPage() {
     URL.revokeObjectURL(url)
   }
 
-  const lowBalance = data.balance < 100
-
   return (
     <SectionPage
       title="Service Tokens"
-      description="Purchase prepaid credits and monitor how your tokens are used."
+      description="Track your prepaid credits, welcome bonus, purchases, and ledger activity."
     >
+      {loadError && (
+        <div className="mb-6 flex items-start justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          <div className="flex items-start gap-2">
+            <AlertTriangle size={18} className="mt-0.5 shrink-0" />
+            <span>{loadError}</span>
+          </div>
+          <button
+            onClick={() => {
+              setLoading(true)
+              triggerReload()
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-1 text-xs font-semibold text-red-700 hover:bg-red-50"
+          >
+            <RefreshCw size={13} />
+            Retry
+          </button>
+        </div>
+      )}
+
       {lowBalance && (
         <div className="mb-6 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
           <AlertTriangle size={20} className="mt-0.5 text-amber-600" />
           <div>
             <p className="font-semibold text-amber-800">Low token balance</p>
             <p className="mt-1 text-sm text-amber-700">
-              Your balance is below 100 tokens. Consider purchasing more credits.
+              Your balance is below {formatNumber(lowBalanceThreshold)} tokens. Consider purchasing more credits.
             </p>
           </div>
         </div>
       )}
 
       {message && (
-        <div className={`mb-6 flex items-start justify-between gap-3 rounded-xl p-4 text-sm ${
-          messageType === 'success'
-            ? 'bg-emerald-50 text-emerald-800'
-            : 'bg-red-50 text-red-700'
-        }`}>
+        <div
+          className={`mb-6 flex items-start justify-between gap-3 rounded-xl p-4 text-sm ${
+            messageType === 'success'
+              ? 'bg-emerald-50 text-emerald-800'
+              : 'bg-red-50 text-red-700'
+          }`}
+        >
           <div className="flex items-start gap-2">
             {messageType === 'success' ? (
-              <CheckCircle2 size={18} className="mt-0.5" />
+              <CheckCircle2 size={18} className="mt-0.5 shrink-0" />
             ) : (
-              <AlertTriangle size={18} className="mt-0.5" />
+              <AlertTriangle size={18} className="mt-0.5 shrink-0" />
             )}
-            {message}
+            <span>{message}</span>
           </div>
           <button onClick={() => setMessage('')} aria-label="Dismiss message">
             <X size={17} />
@@ -286,26 +298,33 @@ export default function TokensPage() {
 
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="rounded-2xl bg-slate-900 p-7 text-white lg:col-span-2">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-sm text-slate-300">
               <Coins size={20} />
               Available token balance
             </div>
-            <span className="rounded-full bg-white/10 px-3 py-1 text-xs text-slate-300">
-              Demo account
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs text-slate-200">
+              <Gift size={13} />
+              {totalAwarded > 0
+                ? `${formatNumber(totalAwarded)} free welcome tokens awarded`
+                : 'Ledger-backed account'}
             </span>
           </div>
 
           <p className="mt-6 text-4xl font-bold tracking-tight">
-            {formatNumber(data.balance)}
+            {loading && !account ? '—' : formatNumber(balance)}
           </p>
 
           <p className="mt-2 text-sm text-slate-400">
-            Equivalent value: {formatCurrency(data.balance)}
+            Equivalent value: {formatCurrency(balance * pricePerToken)}
           </p>
 
           <button
-            onClick={() => document.getElementById('buy-tokens')?.scrollIntoView({ behavior: 'smooth' })}
+            onClick={() =>
+              document
+                .getElementById('buy-tokens')
+                ?.scrollIntoView({ behavior: 'smooth' })
+            }
             className="mt-7 flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-semibold text-white hover:bg-emerald-600"
           >
             <ShoppingCart size={17} />
@@ -319,40 +338,48 @@ export default function TokensPage() {
             Token consumption
           </div>
           <p className="mt-5 text-3xl font-bold text-slate-900">
-            {formatNumber(data.consumed)}
+            {loading && !account ? '—' : formatNumber(totalConsumed)}
           </p>
           <p className="mt-2 text-sm text-slate-500">Total consumed tokens</p>
           <div className="mt-6 h-2 overflow-hidden rounded-full bg-slate-100">
             <div
               className="h-full rounded-full bg-emerald-500"
               style={{
-                width: `${Math.min(100, data.purchased > 0 ? (data.consumed / data.purchased) * 100 : 0)}%`,
+                width: `${Math.min(100, totalCredits > 0 ? (totalConsumed / totalCredits) * 100 : 0)}%`,
               }}
             />
           </div>
           <p className="mt-2 text-xs text-slate-400">
-            {formatNumber(data.purchased)} tokens purchased
+            {formatNumber(totalCredits)} total credited ({formatNumber(totalAwarded)} bonus,{' '}
+            {formatNumber(totalPurchased)} purchased, {formatNumber(totalRefunded)} refunded)
           </p>
         </div>
       </div>
 
-      <div className="mt-6 grid gap-5 sm:grid-cols-3">
+      <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
         <div className="panel">
           <p className="text-sm text-slate-500">Available tokens</p>
           <p className="mt-3 text-2xl font-bold text-slate-900">
-            {formatNumber(data.balance)}
+            {loading && !account ? '—' : formatNumber(balance)}
           </p>
+        </div>
+        <div className="panel">
+          <p className="text-sm text-slate-500">Welcome bonus awarded</p>
+          <p className="mt-3 text-2xl font-bold text-violet-700">
+            {loading && !account ? '—' : formatNumber(totalAwarded)}
+          </p>
+          <p className="mt-1 text-xs text-slate-400">One-time registration reward</p>
         </div>
         <div className="panel">
           <p className="text-sm text-slate-500">Total purchased</p>
           <p className="mt-3 text-2xl font-bold text-slate-900">
-            {formatNumber(data.purchased)}
+            {loading && !account ? '—' : formatNumber(totalPurchased)}
           </p>
         </div>
         <div className="panel">
           <p className="text-sm text-slate-500">Total consumed</p>
           <p className="mt-3 text-2xl font-bold text-slate-900">
-            {formatNumber(data.consumed)}
+            {loading && !account ? '—' : formatNumber(totalConsumed)}
           </p>
         </div>
       </div>
@@ -361,7 +388,7 @@ export default function TokensPage() {
         <div>
           <h3 className="font-bold text-slate-900">Buy tokens</h3>
           <p className="mt-1 text-sm text-slate-500">
-            Select a package or enter a custom amount.
+            Select a package or enter a custom amount. Demo purchases are recorded in your ledger in Development.
           </p>
         </div>
 
@@ -376,11 +403,12 @@ export default function TokensPage() {
                 {formatNumber(amount)}
               </p>
               <p className="mt-1 text-sm text-slate-500">
-                {formatCurrency(amount)}
+                {formatCurrency(amount * pricePerToken)}
               </p>
               <button
-                onClick={() => purchaseTokens(amount)}
-                className="mt-5 w-full rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800"
+                disabled={busy}
+                onClick={() => void handlePurchaseTokens(amount)}
+                className="mt-5 w-full rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
               >
                 Select package
               </button>
@@ -397,6 +425,7 @@ export default function TokensPage() {
               <input
                 type="number"
                 min="1"
+                max="100000"
                 step="1"
                 value={customAmount}
                 onChange={(event) => setCustomAmount(event.target.value)}
@@ -404,12 +433,13 @@ export default function TokensPage() {
                 className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-emerald-500"
               />
               <p className="mt-2 text-xs text-slate-500">
-                Price: {formatCurrency(Number(customAmount) || 0)}
+                Price: {formatCurrency((Number(customAmount) || 0) * pricePerToken)}
               </p>
             </div>
             <button
-              onClick={() => purchaseTokens(Number(customAmount))}
-              className="rounded-xl bg-emerald-600 px-6 py-3 text-sm font-semibold text-white hover:bg-emerald-700"
+              disabled={busy}
+              onClick={() => void handlePurchaseTokens(Number(customAmount))}
+              className="rounded-xl bg-emerald-600 px-6 py-3 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
             >
               Purchase custom amount
             </button>
@@ -417,14 +447,14 @@ export default function TokensPage() {
         </div>
 
         <p className="mt-4 text-xs text-slate-400">
-          Demo purchases only. No M-Pesa or card payment is collected.
+          Demo purchases only (Development environment). No M-Pesa or card payment is collected.
         </p>
       </div>
 
       <div className="panel mt-6">
         <h3 className="font-bold text-slate-900">How token usage works</h3>
         <p className="mt-1 text-sm text-slate-500">
-          Tokens are consumed when you initiate a billable collection action.
+          New merchant accounts receive 2 free welcome tokens upon first registration. Tokens are consumed when you initiate a billable collection action.
         </p>
 
         <div className="mt-5 grid gap-4 md:grid-cols-3">
@@ -433,8 +463,9 @@ export default function TokensPage() {
             <p className="mt-3 font-semibold text-slate-900">Payment link creation</p>
             <p className="mt-1 text-sm text-slate-500">1 token per new payment link.</p>
             <button
-              onClick={() => simulateUsage('Payment link creation')}
-              className="mt-4 text-sm font-semibold text-emerald-700 hover:text-emerald-800"
+              disabled={busy}
+              onClick={() => void handleSimulateUsage('Payment link creation')}
+              className="mt-4 text-sm font-semibold text-emerald-700 hover:text-emerald-800 disabled:opacity-50"
             >
               Simulate usage
             </button>
@@ -445,8 +476,9 @@ export default function TokensPage() {
             <p className="mt-3 font-semibold text-slate-900">STK Push initiation</p>
             <p className="mt-1 text-sm text-slate-500">1 token per STK Push initiation.</p>
             <button
-              onClick={() => simulateUsage('STK Push initiation')}
-              className="mt-4 text-sm font-semibold text-emerald-700 hover:text-emerald-800"
+              disabled={busy}
+              onClick={() => void handleSimulateUsage('STK Push initiation')}
+              className="mt-4 text-sm font-semibold text-emerald-700 hover:text-emerald-800 disabled:opacity-50"
             >
               Simulate usage
             </button>
@@ -457,8 +489,9 @@ export default function TokensPage() {
             <p className="mt-3 font-semibold text-slate-900">Rejected initiation</p>
             <p className="mt-1 text-sm text-slate-500">Eligible rejected requests return 1 token.</p>
             <button
-              onClick={simulateRefund}
-              className="mt-4 text-sm font-semibold text-blue-700 hover:text-blue-800"
+              disabled={busy}
+              onClick={() => void handleSimulateRefund()}
+              className="mt-4 text-sm font-semibold text-blue-700 hover:text-blue-800 disabled:opacity-50"
             >
               Simulate refund
             </button>
@@ -466,7 +499,7 @@ export default function TokensPage() {
         </div>
 
         <div className="mt-5 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">
-          Opening or sharing a payment link and repeat payments are free. A timeout must be reconciled before a token is refunded.
+          The 2-token registration welcome bonus is awarded once per merchant account and protected against duplicate awards across logins, token refreshes, and password changes.
         </div>
       </div>
 
@@ -475,12 +508,13 @@ export default function TokensPage() {
           <div>
             <h3 className="font-bold text-slate-900">Token transaction history</h3>
             <p className="mt-1 text-sm text-slate-500">
-              Track purchases, usage and refunds.
+              Track welcome bonuses, purchases, usage, refunds, and admin adjustments.
             </p>
           </div>
           <button
             onClick={exportCSV}
-            className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50"
+            disabled={items.length === 0}
+            className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
           >
             <Download size={16} />
             Export CSV
@@ -488,29 +522,43 @@ export default function TokensPage() {
         </div>
 
         <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-          <div className="relative flex-1">
-            <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search token history..."
-              className="w-full rounded-xl border border-slate-200 py-3 pl-10 pr-4 text-sm outline-none focus:border-emerald-500"
-            />
-          </div>
+          <form onSubmit={handleSearchSubmit} className="relative flex flex-1 gap-2">
+            <div className="relative flex-1">
+              <Search
+                size={17}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+              />
+              <input
+                value={searchInput}
+                onChange={(event) => setSearchInput(event.target.value)}
+                placeholder="Search reference or description..."
+                className="w-full rounded-xl border border-slate-200 py-3 pl-10 pr-4 text-sm outline-none focus:border-emerald-500"
+              />
+            </div>
+            <button
+              type="submit"
+              className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              Search
+            </button>
+          </form>
+
           <select
             value={filter}
-            onChange={(event) => setFilter(event.target.value)}
+            onChange={(event) => handleFilterChange(event.target.value)}
             className="rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-600 outline-none focus:border-emerald-500"
           >
-            <option value="All">All transactions</option>
+            <option value="All">All types</option>
+            <option value="WelcomeBonus">Welcome Bonus</option>
             <option value="Purchase">Purchases</option>
             <option value="Usage">Usage</option>
             <option value="Refund">Refunds</option>
+            <option value="Adjustment">Adjustments</option>
           </select>
         </div>
 
         <div className="mt-6 overflow-x-auto">
-          <table className="w-full min-w-[700px] text-left text-sm">
+          <table className="w-full min-w-[760px] text-left text-sm">
             <thead>
               <tr className="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-400">
                 <th className="pb-4 font-semibold">Description</th>
@@ -518,59 +566,87 @@ export default function TokensPage() {
                 <th className="pb-4 font-semibold">Date</th>
                 <th className="pb-4 font-semibold">Type</th>
                 <th className="pb-4 text-right font-semibold">Tokens</th>
+                <th className="pb-4 text-right font-semibold">Balance After</th>
                 <th className="pb-4 text-right font-semibold">Status</th>
               </tr>
             </thead>
             <tbody>
-              {filteredActivities.map((item) => (
+              {items.map((item) => (
                 <tr key={item.id} className="border-b border-slate-50 last:border-0">
                   <td className="py-4">
                     <p className="font-semibold text-slate-800">{item.description}</p>
                     <p className="mt-1 text-xs text-slate-400">{item.id}</p>
                   </td>
-                  <td className="py-4 text-slate-500">{item.reference}</td>
-                  <td className="py-4 text-slate-500">{item.date}</td>
+                  <td className="py-4 font-mono text-xs text-slate-600">{item.reference}</td>
+                  <td className="py-4 text-slate-500">{formatDateTime(item.createdAt)}</td>
                   <td className="py-4">
-                    <span className={
-                      item.type === 'Purchase'
-                        ? 'text-emerald-600'
-                        : item.type === 'Refund'
-                          ? 'text-blue-600'
-                          : 'text-slate-600'
-                    }>
-                      {item.type}
+                    <span
+                      className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${entryTypeBadgeClass(item.type)}`}
+                    >
+                      {formatEntryType(item.type)}
                     </span>
                   </td>
-                  <td className={`py-4 text-right font-semibold ${
-                    item.type === 'Usage' ? 'text-red-600' : 'text-emerald-600'
-                  }`}>
-                    {item.type === 'Usage' ? '-' : '+'}{formatNumber(item.amount)}
+                  <td
+                    className={`py-4 text-right font-semibold tabular-nums ${
+                      item.amount < 0 ? 'text-red-600' : 'text-emerald-600'
+                    }`}
+                  >
+                    {item.amount > 0 ? '+' : ''}
+                    {formatNumber(item.amount)}
+                  </td>
+                  <td className="py-4 text-right font-medium tabular-nums text-slate-700">
+                    {formatNumber(item.balanceAfter)}
                   </td>
                   <td className="py-4 text-right">
-                    <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
-                      item.status === 'Completed'
-                        ? 'bg-emerald-50 text-emerald-700'
-                        : item.status === 'Pending'
-                          ? 'bg-amber-50 text-amber-700'
-                          : 'bg-red-50 text-red-700'
-                    }`}>
+                    <span className="inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
                       {item.status}
                     </span>
                   </td>
                 </tr>
               ))}
-              {filteredActivities.length === 0 && (
+              {!loading && items.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="py-10 text-center text-sm text-slate-400">
-                    No token transactions found.
+                  <td colSpan={7} className="py-10 text-center text-sm text-slate-400">
+                    No token ledger entries found.
+                  </td>
+                </tr>
+              )}
+              {loading && items.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="py-10 text-center text-sm text-slate-400">
+                    Loading token history...
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
         </div>
+
+        <div className="mt-4 flex flex-col items-center justify-between gap-3 border-t border-slate-100 pt-4 text-xs text-slate-500 sm:flex-row">
+          <span>
+            Showing {items.length} of {formatNumber(totalCount)} entries
+            {totalPages > 0 ? ` · Page ${page} of ${totalPages}` : ''}
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              disabled={page <= 1 || loading}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+            >
+              <ChevronLeft size={14} />
+              Prev
+            </button>
+            <button
+              disabled={page >= totalPages || loading}
+              onClick={() => setPage((p) => p + 1)}
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+            >
+              Next
+              <ChevronRight size={14} />
+            </button>
+          </div>
+        </div>
       </div>
     </SectionPage>
   )
 }
-
