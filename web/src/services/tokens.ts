@@ -56,7 +56,7 @@ export function fetchMerchantTokens(params: {
   })
 }
 
-export function purchaseDemoTokens(
+export function purchaseTokensWithWallet(
   amount: number,
   idempotencyKey?: string,
 ): Promise<TokenAccountSummaryDto> {
@@ -67,22 +67,5 @@ export function purchaseDemoTokens(
       amount,
       idempotencyKey: idempotencyKey ?? crypto.randomUUID(),
     },
-  })
-}
-
-export function simulateTokenUsage(
-  description: string,
-): Promise<TokenAccountSummaryDto> {
-  return apiRequest<TokenAccountSummaryDto>('/api/v1/tokens/usage/simulate', {
-    method: 'POST',
-    auth: true,
-    body: { description },
-  })
-}
-
-export function simulateTokenRefund(): Promise<TokenAccountSummaryDto> {
-  return apiRequest<TokenAccountSummaryDto>('/api/v1/tokens/refund/simulate', {
-    method: 'POST',
-    auth: true,
   })
 }

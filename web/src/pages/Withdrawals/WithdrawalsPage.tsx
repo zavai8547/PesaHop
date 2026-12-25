@@ -205,7 +205,7 @@ export default function WithdrawalsPage() {
   return (
     <SectionPage
       title="Withdrawals"
-      description="Create idempotent payout requests and track finance review and settlement status."
+      description="Create payout requests and track their review and settlement status."
     >
       <div className="space-y-6">
         {error && (
@@ -291,7 +291,7 @@ export default function WithdrawalsPage() {
             <div>
               <h3 className="font-bold text-slate-900">Withdrawal management</h3>
               <p className="mt-1 text-sm text-slate-500">
-                Payouts are reviewed by Finance Admin and settled with a unique provider reference.
+                Payouts are reviewed by our finance team before transfer.
               </p>
             </div>
             <button

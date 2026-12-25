@@ -167,7 +167,7 @@ export default function AdminTokensPage() {
     <div>
       <AdminPageHeader
         title="Token Management"
-        description="Monitor ledger-backed token balances, registration welcome bonuses, usage, and audited adjustments."
+        description="Monitor merchant token balances, welcome bonuses, usage, and adjustments."
         action={
           <button
             onClick={() => {
@@ -290,10 +290,16 @@ export default function AdminTokensPage() {
                   </td>
                 </tr>
               ))}
-              {!loadingAccounts && accounts.length === 0 && (
+              {!loadingAccounts && accounts.length === 0 && !error && (
                 <tr>
                   <td colSpan={7}>
-                    <AdminEmptyState message="No merchant token accounts match your search." />
+                    <AdminEmptyState
+                      message={
+                        accountSearch
+                          ? 'No merchant token accounts match your search.'
+                          : 'No merchant token accounts found yet.'
+                      }
+                    />
                   </td>
                 </tr>
               )}
@@ -428,10 +434,16 @@ export default function AdminTokensPage() {
                   </td>
                 </tr>
               ))}
-              {!loadingActivity && activities.length === 0 && (
+              {!loadingActivity && activities.length === 0 && !error && (
                 <tr>
                   <td colSpan={7}>
-                    <AdminEmptyState message="No token activity found." />
+                    <AdminEmptyState
+                      message={
+                        activitySearch || activityType !== 'All'
+                          ? 'No token activity matches your filters.'
+                          : 'No token activity yet.'
+                      }
+                    />
                   </td>
                 </tr>
               )}
@@ -587,7 +599,7 @@ export default function AdminTokensPage() {
                 </button>
               </div>
               <p className="text-[11px] text-slate-500">
-                Adjustments are ledger-backed, idempotent, require SuperAdmin, Admin, or FinanceAdmin role, and cannot drive a balance negative.
+                Adjustments are recorded in the account history and require a reason.
               </p>
             </form>
           </div>

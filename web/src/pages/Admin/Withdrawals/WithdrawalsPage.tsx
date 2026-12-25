@@ -103,7 +103,7 @@ export default function AdminWithdrawalsPage() {
     <div>
       <AdminPageHeader
         title="Withdrawal Management"
-        description="Enforce strict state-machine payouts with atomic holds, separation of duties, and unique provider references."
+        description="Review merchant payout requests and track their processing status."
         action={
           <button
             onClick={() => {
@@ -438,7 +438,7 @@ export default function AdminWithdrawalsPage() {
             ) : (
               <div className="mt-5 border-t border-slate-100 pt-4">
                 <p className="text-xs text-slate-500">
-                  This withdrawal is in terminal state <strong>{selected.status}</strong> and cannot be modified.
+                  This withdrawal is completed as <strong>{selected.status}</strong> and can no longer be changed.
                 </p>
                 <button
                   onClick={() => setSelected(null)}

@@ -679,3 +679,147 @@ export function reviewAdminWithdrawal(
     body: payload,
   })
 }
+
+export interface DailyCollectionPointDto {
+  label: string
+  date: string
+  amount: number
+  transactions: number
+}
+
+export interface AdminStatusBreakdownDto {
+  status: string
+  count: number
+  percentage: number
+}
+
+export interface RecentAdminTransactionDto {
+  id: string
+  reference: string
+  merchantName: string
+  method: string
+  amount: number
+  status: string
+  createdAt: string
+}
+
+export interface AdminOverviewDto {
+  periodDays: number
+  totalMerchants: number
+  activeMerchants: number
+  totalCollections: number
+  totalTransactions: number
+  pendingWithdrawalsCount: number
+  pendingWithdrawalsAmount: number
+  openSupportTickets: number
+  totalTokenBalance: number
+  collectionSeries: DailyCollectionPointDto[]
+  statusHealth: AdminStatusBreakdownDto[]
+  recentTransactions: RecentAdminTransactionDto[]
+}
+
+export interface AdminReportPointDto {
+  period: string
+  volume: number
+  transactions: number
+  successfulCount: number
+  successfulVolume: number
+}
+
+export interface AdminReportsDto {
+  periodDays: number
+  totalVolume: number
+  totalTransactions: number
+  successfulVolume: number
+  successfulTransactions: number
+  totalFeesCollected: number
+  totalWithdrawalsPaid: number
+  breakdown: AdminReportPointDto[]
+}
+
+export interface FeeProfileDto {
+  name: string
+  percentageFee: number
+  fixedFeeKes: number
+  tokenPriceKes: number
+  collectorPaysFees: boolean
+  updatedByUserId?: string | null
+  updatedAt: string
+}
+
+export interface UpdateFeeProfilePayload {
+  name: string
+  percentageFee: number
+  fixedFeeKes: number
+  tokenPriceKes: number
+  collectorPaysFees: boolean
+}
+
+export interface AuditLogDto {
+  id: string
+  actorUserId?: string | null
+  actorEmail: string
+  actorRole: string
+  action: string
+  resourceType: string
+  resourceId: string
+  details: string
+  ipAddress: string
+  result: 'Success' | 'Denied' | string
+  createdAt: string
+}
+
+export interface PagedAuditLogsDto {
+  items: AuditLogDto[]
+  page: number
+  pageSize: number
+  totalCount: number
+  totalPages: number
+}
+
+export function fetchAdminOverview(days: 7 | 30 | 90 = 7): Promise<AdminOverviewDto> {
+  return apiRequest<AdminOverviewDto>(`/api/v1/admin/overview?days=${days}`, {
+    method: 'GET',
+    auth: true,
+  })
+}
+
+export function fetchAdminReports(days: 7 | 30 | 90 = 30): Promise<AdminReportsDto> {
+  return apiRequest<AdminReportsDto>(`/api/v1/admin/reports?days=${days}`, {
+    method: 'GET',
+    auth: true,
+  })
+}
+
+export function fetchAdminPricing(): Promise<FeeProfileDto> {
+  return apiRequest<FeeProfileDto>('/api/v1/admin/pricing', {
+    method: 'GET',
+    auth: true,
+  })
+}
+
+export function updateAdminPricing(payload: UpdateFeeProfilePayload): Promise<FeeProfileDto> {
+  return apiRequest<FeeProfileDto>('/api/v1/admin/pricing', {
+    method: 'PUT',
+    auth: true,
+    body: payload,
+  })
+}
+
+export function fetchAdminAuditLogs(params: {
+  page?: number
+  pageSize?: number
+  search?: string
+  result?: string
+} = {}): Promise<PagedAuditLogsDto> {
+  const qs = new URLSearchParams()
+  qs.set('page', String(params.page ?? 1))
+  qs.set('pageSize', String(params.pageSize ?? 20))
+  if (params.search?.trim()) qs.set('search', params.search.trim())
+  if (params.result && params.result !== 'All') qs.set('result', params.result)
+
+  return apiRequest<PagedAuditLogsDto>(`/api/v1/admin/audit-logs?${qs.toString()}`, {
+    method: 'GET',
+    auth: true,
+  })
+}

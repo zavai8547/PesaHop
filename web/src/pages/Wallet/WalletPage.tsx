@@ -203,7 +203,7 @@ export default function WalletPage() {
     try {
       await demoCreditWallet(val, 'Development test credit', crypto.randomUUID())
       setMessageType('success')
-      setMessage(`Added ${formatCurrency(val)} test funds to your ledger-backed wallet.`)
+      setMessage(`Added ${formatCurrency(val)} test funds to your wallet.`)
       setPage(1)
       refresh()
     } catch (err) {
@@ -258,7 +258,7 @@ export default function WalletPage() {
   return (
     <SectionPage
       title="Wallet"
-      description="Ledger-backed balances, atomic withdrawal holds, and immutable transaction history."
+      description="Track your available balance, request payouts, and review account activity."
     >
       {loadError && (
         <div className="mb-6 flex items-start justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
@@ -334,7 +334,7 @@ export default function WalletPage() {
             {loading && !wallet ? '—' : formatCurrency(availableBalance)}
           </p>
           <p className="mt-2 text-sm text-slate-400">
-            Protected by atomic ledger holds and row-level database locks.
+            Ready to withdraw to M-Pesa or your bank account.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <button
@@ -436,7 +436,7 @@ export default function WalletPage() {
           <p className="mt-4 text-2xl font-bold tabular-nums text-slate-900">
             {(data?.totalCount ?? 0).toLocaleString('en-KE')}
           </p>
-          <p className="mt-2 text-xs text-slate-400">Append-only audit trail</p>
+          <p className="mt-2 text-xs text-slate-400">Account activity entries</p>
         </div>
       </div>
 
@@ -448,7 +448,7 @@ export default function WalletPage() {
           <div>
             <h3 className="font-bold text-slate-900">Withdraw funds</h3>
             <p className="mt-1 text-sm text-slate-500">
-              Requested funds are immediately reserved in pending balance to prevent double-spending.
+              Requested funds are reserved in your pending balance until your payout is completed.
             </p>
           </div>
         </div>
@@ -556,7 +556,7 @@ export default function WalletPage() {
                 </strong>
               </div>
               <div className="mt-2.5 flex justify-between">
-                <span className="text-slate-500">Processing fee (server quote)</span>
+                <span className="text-slate-500">Processing fee</span>
                 <strong className="tabular-nums text-slate-900">
                   {activeQuote ? formatCurrency(activeQuote.fee) : '—'}
                 </strong>
@@ -574,7 +574,7 @@ export default function WalletPage() {
               disabled={submitting || isRestricted}
               className="w-full rounded-xl bg-emerald-600 px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-50"
             >
-              {submitting ? 'Submitting hold...' : 'Submit withdrawal request'}
+              {submitting ? 'Submitting...' : 'Submit withdrawal request'}
             </button>
           </div>
         </div>
@@ -585,7 +585,7 @@ export default function WalletPage() {
           <div>
             <h3 className="font-bold text-slate-900">Wallet ledger</h3>
             <p className="mt-1 text-sm text-slate-500">
-              Immutable record of credits, holds, releases, debits, and admin adjustments.
+              Review credits, holds, releases, payouts, and adjustments.
             </p>
           </div>
           <button

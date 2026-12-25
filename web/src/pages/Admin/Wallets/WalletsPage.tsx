@@ -158,7 +158,7 @@ export default function AdminWalletsPage() {
     <div>
       <AdminPageHeader
         title="Wallet Management"
-        description="Monitor ledger-backed merchant balances, reconcile against immutable entries, and control wallet status."
+        description="Monitor merchant balances, verify reconciliation, and manage wallet status."
         action={
           <button
             onClick={() => {
@@ -382,8 +382,8 @@ export default function AdminWalletsPage() {
               >
                 <p className="font-semibold">
                   {reconciliation.isBalanced
-                    ? `BALANCED (${reconciliation.ledgerEntryCount} immutable ledger entries verified)`
-                    : 'DISCREPANCY DETECTED — STOP PAYOUTS AND INVESTIGATE'}
+                    ? `Balanced (${reconciliation.ledgerEntryCount} entries checked)`
+                    : 'Discrepancy detected — review before approving payouts'}
                 </p>
                 <p className="mt-1">
                   Available: Wallet {formatKes(reconciliation.recordedAvailable)} vs Ledger{' '}
@@ -463,14 +463,14 @@ export default function AdminWalletsPage() {
                   disabled={actionBusy}
                   className="w-full rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
                 >
-                  Apply ledger adjustment
+                  Apply adjustment
                 </button>
               </form>
             </div>
 
             <div className="mt-5 border-t border-slate-100 pt-4">
               <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                Recent immutable ledger entries
+                Recent wallet activity
               </h3>
               <div className="max-h-56 overflow-y-auto rounded-xl border border-slate-100">
                 <table className="w-full text-left text-xs">
