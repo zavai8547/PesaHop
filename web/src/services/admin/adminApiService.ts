@@ -470,3 +470,212 @@ export function adjustAdminMerchantTokens(
     },
   })
 }
+
+export interface AdminWalletDto {
+  merchantId: string
+  merchantName: string
+  merchantEmail: string
+  currency: string
+  availableBalance: number
+  pendingBalance: number
+  totalCredited: number
+  totalWithdrawn: number
+  totalFeesPaid: number
+  status: 'Active' | 'Frozen' | 'Restricted' | string
+  version: number
+  updatedAt: string
+}
+
+export interface AdminWalletsSummaryDto {
+  totalWallets: number
+  totalAvailable: number
+  totalPending: number
+  totalCredited: number
+  totalWithdrawn: number
+  frozenCount: number
+  restrictedCount: number
+}
+
+export interface PagedAdminWallets {
+  items: AdminWalletDto[]
+  summary: AdminWalletsSummaryDto
+  page: number
+  pageSize: number
+  totalCount: number
+  totalPages: number
+}
+
+export interface AdminWalletLedgerEntryDto {
+  id: string
+  reference: string
+  type: string
+  direction: string
+  amount: number
+  availableDelta: number
+  pendingDelta: number
+  availableAfter: number
+  pendingAfter: number
+  description: string
+  status: string
+  sourceType: string
+  sourceId?: string | null
+  createdAt: string
+}
+
+export interface AdminWalletDetailDto {
+  wallet: AdminWalletDto
+  recentEntries: AdminWalletLedgerEntryDto[]
+}
+
+export interface WalletReconciliationDto {
+  merchantId: string
+  recordedAvailable: number
+  ledgerAvailable: number
+  availableDiscrepancy: number
+  recordedPending: number
+  ledgerPending: number
+  pendingDiscrepancy: number
+  ledgerEntryCount: number
+  isBalanced: boolean
+  checkedAt: string
+}
+
+export interface AdminWithdrawalDto {
+  id: string
+  reference: string
+  merchantId: string
+  merchantName: string
+  merchantEmail: string
+  amount: number
+  fee: number
+  netAmount: number
+  currency: string
+  method: 'M-Pesa' | 'Bank' | string
+  accountName: string
+  destination: string
+  status: 'Pending' | 'Approved' | 'Processing' | 'Paid' | 'Rejected' | 'Failed' | string
+  reviewNote?: string | null
+  providerReference?: string | null
+  reviewedByUserId?: string | null
+  reviewedAt?: string | null
+  paidByUserId?: string | null
+  paidAt?: string | null
+  failedAt?: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface AdminWithdrawalSummaryDto {
+  totalCount: number
+  pendingCount: number
+  approvedCount: number
+  processingCount: number
+  paidCount: number
+  rejectedCount: number
+  failedCount: number
+  totalRequested: number
+  totalPaid: number
+  pendingAmount: number
+}
+
+export interface PagedAdminWithdrawals {
+  items: AdminWithdrawalDto[]
+  summary: AdminWithdrawalSummaryDto
+  page: number
+  pageSize: number
+  totalCount: number
+  totalPages: number
+}
+
+export function fetchAdminWallets(params: {
+  page?: number
+  pageSize?: number
+  search?: string
+  status?: string
+} = {}): Promise<PagedAdminWallets> {
+  const qs = new URLSearchParams()
+  qs.set('page', String(params.page ?? 1))
+  qs.set('pageSize', String(params.pageSize ?? 20))
+  if (params.search?.trim()) qs.set('search', params.search.trim())
+  if (params.status && params.status !== 'All') qs.set('status', params.status)
+
+  return apiRequest<PagedAdminWallets>(`/api/v1/admin/wallets?${qs.toString()}`, {
+    method: 'GET',
+    auth: true,
+  })
+}
+
+export function fetchAdminWalletDetail(merchantId: string): Promise<AdminWalletDetailDto> {
+  return apiRequest<AdminWalletDetailDto>(`/api/v1/admin/wallets/${merchantId}`, {
+    method: 'GET',
+    auth: true,
+  })
+}
+
+export function reconcileAdminWallet(merchantId: string): Promise<WalletReconciliationDto> {
+  return apiRequest<WalletReconciliationDto>(`/api/v1/admin/wallets/${merchantId}/reconcile`, {
+    method: 'GET',
+    auth: true,
+  })
+}
+
+export function updateAdminWalletStatus(
+  merchantId: string,
+  status: 'Active' | 'Frozen' | 'Restricted',
+  reason: string,
+): Promise<AdminWalletDto> {
+  return apiRequest<AdminWalletDto>(`/api/v1/admin/wallets/${merchantId}/status`, {
+    method: 'PATCH',
+    auth: true,
+    body: { status, reason },
+  })
+}
+
+export function adjustAdminMerchantWallet(
+  merchantId: string,
+  payload: { amount: number; reason: string; idempotencyKey?: string },
+): Promise<AdminWalletDto> {
+  return apiRequest<AdminWalletDto>(`/api/v1/admin/wallets/${merchantId}/adjust`, {
+    method: 'POST',
+    auth: true,
+    body: {
+      ...payload,
+      idempotencyKey: payload.idempotencyKey ?? crypto.randomUUID(),
+    },
+  })
+}
+
+export function fetchAdminWithdrawals(params: {
+  page?: number
+  pageSize?: number
+  search?: string
+  status?: string
+  merchantId?: string
+} = {}): Promise<PagedAdminWithdrawals> {
+  const qs = new URLSearchParams()
+  qs.set('page', String(params.page ?? 1))
+  qs.set('pageSize', String(params.pageSize ?? 20))
+  if (params.search?.trim()) qs.set('search', params.search.trim())
+  if (params.status && params.status !== 'All') qs.set('status', params.status)
+  if (params.merchantId) qs.set('merchantId', params.merchantId)
+
+  return apiRequest<PagedAdminWithdrawals>(`/api/v1/admin/withdrawals?${qs.toString()}`, {
+    method: 'GET',
+    auth: true,
+  })
+}
+
+export function reviewAdminWithdrawal(
+  id: string,
+  payload: {
+    status: 'Approved' | 'Processing' | 'Paid' | 'Rejected' | 'Failed'
+    reviewNote?: string
+    providerReference?: string
+  },
+): Promise<AdminWithdrawalDto> {
+  return apiRequest<AdminWithdrawalDto>(`/api/v1/admin/withdrawals/${id}/review`, {
+    method: 'POST',
+    auth: true,
+    body: payload,
+  })
+}
