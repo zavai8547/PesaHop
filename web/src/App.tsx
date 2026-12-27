@@ -32,6 +32,7 @@ import AdminTokensPage from './pages/Admin/Tokens/TokensPage'
 import AdminVerificationPage from './pages/Admin/Verification/VerificationPage'
 import AdminSupportTicketsPage from './pages/Admin/Support/AdminSupportTicketsPage'
 import AdminSupportAnalyticsPage from './pages/Admin/Support/AdminSupportAnalyticsPage'
+import AnnouncementsPage from './pages/Admin/Announcements/AnnouncementsPage'
 import ProvidersPage from './pages/Admin/Providers/ProvidersPage'
 import PricingPage from './pages/Admin/Pricing/PricingPage'
 import ReportsPage from './pages/Admin/Reports/ReportsPage'
@@ -78,6 +79,7 @@ export default function App() {
           <Route path="verification" element={<AdminVerificationPage />} />
           <Route path="support-tickets" element={<AdminSupportTicketsPage />} />
           <Route path="support-analytics" element={<AdminSupportAnalyticsPage />} />
+          <Route path="announcements" element={<AnnouncementsPage />} />
           <Route path="providers" element={<ProvidersPage />} />
           <Route path="pricing" element={<PricingPage />} />
           <Route path="reports" element={<ReportsPage />} />

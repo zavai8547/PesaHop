@@ -739,6 +739,7 @@ export interface AdminReportsDto {
 
 export interface FeeProfileDto {
   name: string
+  collectionFeeEnabled: boolean
   percentageFee: number
   fixedFeeKes: number
   tokenPriceKes: number
@@ -749,10 +750,32 @@ export interface FeeProfileDto {
 
 export interface UpdateFeeProfilePayload {
   name: string
+  collectionFeeEnabled: boolean
   percentageFee: number
   fixedFeeKes: number
   tokenPriceKes: number
   collectorPaysFees: boolean
+}
+
+export interface WithdrawalFeeBandDto {
+  id: number
+  method: 'M-Pesa' | 'Bank' | string
+  minAmount: number
+  maxAmount: number
+  providerCost: number
+  platformFee: number
+  totalFee: number
+  isActive: boolean
+  updatedAt: string
+}
+
+export interface WithdrawalFeeBandInput {
+  method: 'M-Pesa' | 'Bank'
+  minAmount: number
+  maxAmount: number
+  providerCost: number
+  platformFee: number
+  isActive: boolean
 }
 
 export interface AuditLogDto {
@@ -806,6 +829,23 @@ export function updateAdminPricing(payload: UpdateFeeProfilePayload): Promise<Fe
   })
 }
 
+export function fetchWithdrawalFeeBands(): Promise<WithdrawalFeeBandDto[]> {
+  return apiRequest<WithdrawalFeeBandDto[]>('/api/v1/admin/pricing/withdrawal-bands', {
+    method: 'GET',
+    auth: true,
+  })
+}
+
+export function updateWithdrawalFeeBands(
+  bands: WithdrawalFeeBandInput[],
+): Promise<WithdrawalFeeBandDto[]> {
+  return apiRequest<WithdrawalFeeBandDto[]>('/api/v1/admin/pricing/withdrawal-bands', {
+    method: 'PUT',
+    auth: true,
+    body: { bands },
+  })
+}
+
 export function fetchAdminAuditLogs(params: {
   page?: number
   pageSize?: number
@@ -820,6 +860,110 @@ export function fetchAdminAuditLogs(params: {
 
   return apiRequest<PagedAuditLogsDto>(`/api/v1/admin/audit-logs?${qs.toString()}`, {
     method: 'GET',
+    auth: true,
+  })
+}
+
+export type AdminAnnouncementType = 'Information' | 'Success' | 'Warning' | 'Critical'
+export type AdminAnnouncementAudience =
+  | 'AllMerchants'
+  | 'ActiveMerchants'
+  | 'VerifiedMerchants'
+  | 'NewMerchants'
+export type AdminAnnouncementStatus = 'Live' | 'Scheduled' | 'Draft' | 'Expired'
+
+export interface AdminAnnouncementDto {
+  id: string
+  title: string
+  message: string
+  type: AdminAnnouncementType
+  isPublished: boolean
+  isDismissible: boolean
+  targetAudience: AdminAnnouncementAudience
+  startsAt?: string | null
+  expiresAt?: string | null
+  createdBy: string
+  createdByName: string
+  createdAt: string
+  updatedAt: string
+  dismissalsCount: number
+  computedStatus: AdminAnnouncementStatus
+}
+
+export interface PagedAdminAnnouncementsDto {
+  items: AdminAnnouncementDto[]
+  page: number
+  pageSize: number
+  totalCount: number
+  totalPages: number
+}
+
+export interface SaveAdminAnnouncementPayload {
+  title: string
+  message: string
+  type: AdminAnnouncementType
+  isPublished: boolean
+  isDismissible: boolean
+  targetAudience: AdminAnnouncementAudience
+  startsAt?: string | null
+  expiresAt?: string | null
+}
+
+export function fetchAdminAnnouncements(params: {
+  page?: number
+  pageSize?: number
+  search?: string
+  type?: string
+  isPublished?: boolean | null
+} = {}): Promise<PagedAdminAnnouncementsDto> {
+  const qs = new URLSearchParams()
+  qs.set('page', String(params.page ?? 1))
+  qs.set('pageSize', String(params.pageSize ?? 20))
+  if (params.search?.trim()) qs.set('search', params.search.trim())
+  if (params.type && params.type !== 'All') qs.set('type', params.type)
+  if (typeof params.isPublished === 'boolean') qs.set('isPublished', String(params.isPublished))
+
+  return apiRequest<PagedAdminAnnouncementsDto>(`/api/v1/admin/announcements?${qs.toString()}`, {
+    method: 'GET',
+    auth: true,
+  })
+}
+
+export function createAdminAnnouncement(
+  payload: SaveAdminAnnouncementPayload,
+): Promise<AdminAnnouncementDto> {
+  return apiRequest<AdminAnnouncementDto>('/api/v1/admin/announcements', {
+    method: 'POST',
+    auth: true,
+    body: payload,
+  })
+}
+
+export function updateAdminAnnouncement(
+  id: string,
+  payload: SaveAdminAnnouncementPayload,
+): Promise<AdminAnnouncementDto> {
+  return apiRequest<AdminAnnouncementDto>(`/api/v1/admin/announcements/${id}`, {
+    method: 'PUT',
+    auth: true,
+    body: payload,
+  })
+}
+
+export function toggleAdminAnnouncementPublish(
+  id: string,
+  isPublished: boolean,
+): Promise<AdminAnnouncementDto> {
+  return apiRequest<AdminAnnouncementDto>(`/api/v1/admin/announcements/${id}/publish`, {
+    method: 'PATCH',
+    auth: true,
+    body: { isPublished },
+  })
+}
+
+export function deleteAdminAnnouncement(id: string): Promise<void> {
+  return apiRequest<void>(`/api/v1/admin/announcements/${id}`, {
+    method: 'DELETE',
     auth: true,
   })
 }

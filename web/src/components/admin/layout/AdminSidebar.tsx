@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   LifeBuoy,
   BarChart3,
+  Megaphone,
   Plug,
   Tags,
   ChartNoAxesCombined,
@@ -53,6 +54,7 @@ const navigation = [
     items: [
       { label: 'Support Tickets', path: '/admin/support-tickets', icon: LifeBuoy },
       { label: 'Support Analytics', path: '/admin/support-analytics', icon: BarChart3 },
+      { label: 'Announcements', path: '/admin/announcements', icon: Megaphone },
     ],
   },
   {
