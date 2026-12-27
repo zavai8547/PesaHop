@@ -72,3 +72,17 @@ export async function changePassword(payload: ChangePasswordPayload): Promise<Au
   saveTokens(tokens)
   return tokens
 }
+
+export function verifyEmailToken(token: string): Promise<MessageResponse> {
+  return apiRequest<MessageResponse>('/api/v1/auth/verify-email', {
+    method: 'POST',
+    body: { token },
+  })
+}
+
+export function resendVerificationEmail(email: string): Promise<MessageResponse> {
+  return apiRequest<MessageResponse>('/api/v1/auth/resend-verification', {
+    method: 'POST',
+    body: { email },
+  })
+}

@@ -10,6 +10,7 @@ import LoginPage from './pages/Auth/LoginPage'
 import RegisterPage from './pages/Auth/RegisterPage'
 import ForgotPasswordPage from './pages/Auth/ForgotPasswordPage'
 import ResetPasswordPage from './pages/Auth/ResetPasswordPage'
+import VerifyEmailPage from './pages/Auth/VerifyEmailPage'
 
 import DashboardPage from './pages/Dashboard/DashboardPage'
 import PaymentLinksPage from './pages/PaymentLinks/PaymentLinksPage'
@@ -47,6 +48,7 @@ export default function App() {
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route path="/verify-email" element={<VerifyEmailPage />} />
       <Route path="/pay/:slug" element={<CheckoutPage />} />
 
       {/* Protected merchant portal */}
