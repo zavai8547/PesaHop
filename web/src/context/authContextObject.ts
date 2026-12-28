@@ -1,11 +1,12 @@
 import { createContext } from 'react'
-import type { LoginPayload, RegisterPayload, UserProfile } from '../types/auth'
+import type { LoginPayload, LoginResult, RegisterPayload, UserProfile } from '../types/auth'
 
 export interface AuthContextValue {
   user: UserProfile | null
   isAuthenticated: boolean
   isLoading: boolean
-  login: (payload: LoginPayload) => Promise<UserProfile>
+  login: (payload: LoginPayload) => Promise<LoginResult>
+  completeMfaLogin: (challengeToken: string, code: string) => Promise<UserProfile>
   register: (payload: RegisterPayload) => Promise<UserProfile>
   logout: () => Promise<void>
   refreshProfile: () => Promise<UserProfile | null>
