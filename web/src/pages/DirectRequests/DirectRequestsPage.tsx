@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Clock3,
   Plus,
+  RefreshCw,
   Smartphone,
   X,
   XCircle,
@@ -13,6 +14,7 @@ import { ApiError } from '../../services/api'
 import {
   createDirectRequest,
   fetchDirectRequests,
+  syncDirectRequestStatus,
   updateDirectRequestStatus,
 } from '../../services/directRequests'
 import type { DirectRequest, DirectRequestSummary } from '../../types/directRequest'
@@ -53,6 +55,7 @@ export default function DirectRequestsPage() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [syncingId, setSyncingId] = useState<string | null>(null)
 
   const loadPage = useCallback(async (targetPage: number) => {
     setLoading(true)
@@ -126,7 +129,7 @@ export default function DirectRequestsPage() {
       setAmount('')
       setDescription('')
       setShowModal(false)
-      setNotice(`Payment request created (${created.transactionReference}). M-Pesa provider prompt is pending integration.`)
+      setNotice(`M-Pesa prompt sent (${created.transactionReference}) to ${created.phoneNumber}. Waiting for the customer to enter their PIN.`)
       await loadPage(1)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Unable to create payment request.')
@@ -142,6 +145,27 @@ export default function DirectRequestsPage() {
       await loadPage(page)
     } catch (err) {
       setLoadError(err instanceof ApiError ? err.message : 'Unable to update request status.')
+    }
+  }
+
+  async function handleSyncStatus(request: DirectRequest) {
+    setLoadError('')
+    setNotice('')
+    setSyncingId(request.id)
+    try {
+      const updated = await syncDirectRequestStatus(request.id)
+      if (updated.status === 'Successful') {
+        setNotice(`Payment confirmed (${updated.transactionReference})!`)
+      } else if (updated.status === 'Failed') {
+        setNotice(`Payment failed or was cancelled (${updated.transactionReference}).`)
+      } else {
+        setNotice(`Still waiting for M-Pesa confirmation (${updated.transactionReference}).`)
+      }
+      await loadPage(page)
+    } catch (err) {
+      setLoadError(err instanceof ApiError ? err.message : 'Unable to check payment status.')
+    } finally {
+      setSyncingId(null)
     }
   }
 
@@ -284,16 +308,25 @@ export default function DirectRequestsPage() {
                           {request.status === 'Pending' && (
                             <>
                               <button
+                                onClick={() => void handleSyncStatus(request)}
+                                disabled={syncingId === request.id}
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                                title="Check live M-Pesa status"
+                              >
+                                <RefreshCw size={13} className={syncingId === request.id ? 'animate-spin' : ''} />
+                                {syncingId === request.id ? 'Checking...' : 'Check status'}
+                              </button>
+                              <button
                                 onClick={() => void handleStatusChange(request.id, 'Successful')}
                                 className="rounded-lg px-2.5 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
-                                title="Simulate successful payment"
+                                title="Simulate successful payment (dev only)"
                               >
                                 Success
                               </button>
                               <button
                                 onClick={() => void handleStatusChange(request.id, 'Failed')}
                                 className="rounded-lg px-2.5 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50"
-                                title="Simulate failed payment"
+                                title="Simulate failed payment (dev only)"
                               >
                                 Fail
                               </button>

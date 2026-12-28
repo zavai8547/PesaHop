@@ -35,3 +35,10 @@ export function updateDirectRequestStatus(
     body: { status },
   })
 }
+
+export function syncDirectRequestStatus(id: string): Promise<DirectRequest> {
+  return apiRequest<DirectRequest>(`/api/v1/direct-requests/${id}/sync-status`, {
+    method: 'POST',
+    auth: true,
+  })
+}
