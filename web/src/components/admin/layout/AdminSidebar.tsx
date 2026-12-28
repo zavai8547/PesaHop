@@ -50,7 +50,6 @@ const navigation = [
   },
   {
     title: 'CUSTOMER SUPPORT',
-    badge: 'New' as string | null,
     items: [
       { label: 'Support Tickets', path: '/admin/support-tickets', icon: LifeBuoy },
       { label: 'Support Analytics', path: '/admin/support-analytics', icon: BarChart3 },
