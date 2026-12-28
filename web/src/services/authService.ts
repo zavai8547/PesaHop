@@ -1,10 +1,12 @@
 import type {
   AuthTokens,
   ChangePasswordPayload,
+  LoginApiResponse,
   LoginPayload,
   MessageResponse,
   RegisterPayload,
   RegisterResponse,
+  ResendMfaResponse,
   ResetPasswordPayload,
   UserProfile,
 } from '../types/auth'
@@ -17,13 +19,34 @@ export async function registerUser(payload: RegisterPayload): Promise<RegisterRe
   })
 }
 
-export async function loginUser(payload: LoginPayload): Promise<AuthTokens> {
-  const tokens = await apiRequest<AuthTokens>('/api/v1/auth/login', {
+export async function loginUser(payload: LoginPayload): Promise<LoginApiResponse> {
+  const response = await apiRequest<LoginApiResponse>('/api/v1/auth/login', {
     method: 'POST',
     body: payload,
   })
+  if (!('mfaRequired' in response)) {
+    saveTokens(response)
+  }
+  return response
+}
+
+export async function verifyAdminMfaCode(
+  challengeToken: string,
+  code: string,
+): Promise<AuthTokens> {
+  const tokens = await apiRequest<AuthTokens>('/api/v1/auth/mfa/verify', {
+    method: 'POST',
+    body: { challengeToken, code },
+  })
   saveTokens(tokens)
   return tokens
+}
+
+export function resendAdminMfaCode(challengeToken: string): Promise<ResendMfaResponse> {
+  return apiRequest<ResendMfaResponse>('/api/v1/auth/mfa/resend', {
+    method: 'POST',
+    body: { challengeToken },
+  })
 }
 
 export async function logoutUser(): Promise<void> {

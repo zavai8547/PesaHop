@@ -40,6 +40,25 @@ export interface LoginPayload {
   password: string
 }
 
+export interface MfaChallengeResponse {
+  mfaRequired: true
+  mfaChallengeToken: string
+  maskedEmail: string
+  expiresIn: number
+  message: string
+}
+
+export type LoginApiResponse = AuthTokens | MfaChallengeResponse
+
+export type LoginResult =
+  | { mfaRequired: false; user: UserProfile }
+  | { mfaRequired: true; challenge: MfaChallengeResponse }
+
+export interface ResendMfaResponse {
+  message: string
+  expiresIn: number
+}
+
 export interface ResetPasswordPayload {
   token: string
   newPassword: string

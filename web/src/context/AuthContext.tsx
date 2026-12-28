@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import type { LoginPayload, RegisterPayload, UserProfile } from '../types/auth'
+import type { LoginPayload, LoginResult, RegisterPayload, UserProfile } from '../types/auth'
 import { clearTokens, getStoredTokens, setOnUnauthorizedHandler } from '../services/api'
 import {
   fetchCurrentProfile,
   loginUser,
   logoutUser,
   registerUser,
+  verifyAdminMfaCode,
 } from '../services/authService'
 import { AuthContext } from './authContextObject'
 
@@ -63,12 +64,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const login = useCallback(async (payload: LoginPayload): Promise<UserProfile> => {
-    await loginUser(payload)
+  const login = useCallback(async (payload: LoginPayload): Promise<LoginResult> => {
+    const response = await loginUser(payload)
+    if ('mfaRequired' in response && response.mfaRequired) {
+      return { mfaRequired: true, challenge: response }
+    }
     const profile = await fetchCurrentProfile()
     setUser(profile)
-    return profile
+    return { mfaRequired: false, user: profile }
   }, [])
+
+  const completeMfaLogin = useCallback(
+    async (challengeToken: string, code: string): Promise<UserProfile> => {
+      await verifyAdminMfaCode(challengeToken, code)
+      const profile = await fetchCurrentProfile()
+      setUser(profile)
+      return profile
+    },
+    [],
+  )
 
   const register = useCallback(async (payload: RegisterPayload): Promise<UserProfile> => {
     const response = await registerUser(payload)
@@ -91,6 +105,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isAuthenticated: user !== null,
         isLoading,
         login,
+        completeMfaLogin,
         register,
         logout,
         refreshProfile,
