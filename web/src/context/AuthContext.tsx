@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import type { LoginPayload, LoginResult, RegisterPayload, UserProfile } from '../types/auth'
+import {
+  isMfaChallengeResponse,
+  type LoginPayload,
+  type LoginResult,
+  type RegisterPayload,
+  type UserProfile,
+} from '../types/auth'
 import { clearTokens, getStoredTokens, setOnUnauthorizedHandler } from '../services/api'
 import {
   fetchCurrentProfile,
@@ -66,7 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (payload: LoginPayload): Promise<LoginResult> => {
     const response = await loginUser(payload)
-    if ('mfaRequired' in response && response.mfaRequired) {
+    if (isMfaChallengeResponse(response)) {
       return { mfaRequired: true, challenge: response }
     }
     const profile = await fetchCurrentProfile()
