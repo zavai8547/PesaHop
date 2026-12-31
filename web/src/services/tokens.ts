@@ -69,3 +69,47 @@ export function purchaseTokensWithWallet(
     },
   })
 }
+
+export interface PurchaseTokensMpesaResponse {
+  transactionId: string
+  reference: string
+  providerReference?: string | null
+  checkoutRequestId?: string | null
+  status: 'Pending' | 'Successful' | 'Failed' | string
+  tokenQuantity: number
+  unitPriceKes: number
+  amount: number
+  phoneNumber: string
+  message: string
+}
+
+export interface TokenPurchaseStatusResponse {
+  reference: string
+  status: 'Pending' | 'Successful' | 'Failed' | string
+  tokenQuantity: number
+  amount: number
+  mpesaReceipt?: string | null
+  failureReason?: string | null
+  updatedAt: string
+  newTokenBalance?: number | null
+}
+
+export function purchaseTokensWithMpesa(
+  amount: number,
+  phoneNumber: string,
+): Promise<PurchaseTokensMpesaResponse> {
+  return apiRequest<PurchaseTokensMpesaResponse>('/api/v1/tokens/purchase/mpesa', {
+    method: 'POST',
+    auth: true,
+    body: { amount, phoneNumber },
+  })
+}
+
+export function fetchTokenPurchaseStatus(
+  reference: string,
+): Promise<TokenPurchaseStatusResponse> {
+  return apiRequest<TokenPurchaseStatusResponse>(
+    `/api/v1/tokens/purchase/${encodeURIComponent(reference)}/status`,
+    { method: 'GET', auth: true },
+  )
+}
