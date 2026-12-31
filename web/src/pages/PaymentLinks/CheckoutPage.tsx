@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   CreditCard,
   Loader2,
+  Mail,
   RefreshCw,
   Smartphone,
   XCircle,
@@ -13,6 +14,7 @@ import {
   fetchPublicCheckoutStatus,
   fetchPublicPaymentLink,
   initiatePublicStkPush,
+  joinCardWaitlist,
   type PublicCheckoutStatusResponse,
   type PublicStkPushResponse,
 } from '../../services/paymentLinks'
@@ -33,6 +35,11 @@ export default function CheckoutPage() {
   const [method, setMethod] = useState<'mpesa' | 'card'>('mpesa')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
+
+  const [waitlistEmail, setWaitlistEmail] = useState('')
+  const [waitlistSubmitting, setWaitlistSubmitting] = useState(false)
+  const [waitlistNotice, setWaitlistNotice] = useState('')
+  const [waitlistError, setWaitlistError] = useState('')
 
   const [activePayment, setActivePayment] = useState<PublicStkPushResponse | null>(null)
   const [paymentStatus, setPaymentStatus] = useState<PublicCheckoutStatusResponse | null>(null)
@@ -178,6 +185,33 @@ export default function CheckoutPage() {
     setPaymentStatus(null)
     setPollCount(0)
     setError('')
+  }
+
+  async function handleJoinWaitlist() {
+    if (!slug) return
+    setWaitlistError('')
+    setWaitlistNotice('')
+
+    const trimmed = waitlistEmail.trim()
+    if (!trimmed || !trimmed.includes('@')) {
+      setWaitlistError('Enter a valid email address so we can notify you.')
+      return
+    }
+
+    setWaitlistSubmitting(true)
+    try {
+      const res = await joinCardWaitlist(slug, trimmed)
+      setWaitlistNotice(res.message)
+      setWaitlistEmail('')
+    } catch (err) {
+      setWaitlistError(
+        err instanceof ApiError
+          ? err.message
+          : 'Could not save your email right now. Please try again.',
+      )
+    } finally {
+      setWaitlistSubmitting(false)
+    }
   }
 
   const resolvedStatus = paymentStatus?.status ?? activePayment?.status
@@ -375,9 +409,73 @@ export default function CheckoutPage() {
               )}
 
               {method === 'card' && (
-                <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
-                  Card processing is coming soon. Please select M-Pesa to complete your payment.
-                </p>
+                <div className="mt-5 space-y-4 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                  <div className="flex items-start gap-3">
+                    <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+                      <Mail size={18} />
+                    </div>
+                    <div>
+                      <p className="text-sm font-bold text-slate-900">Card payments are coming soon</p>
+                      <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                        We&apos;re working on bringing card payments to PesaHop. Leave your email if
+                        you&apos;d like us to notify you as soon as it launches.
+                      </p>
+                    </div>
+                  </div>
+
+                  {waitlistNotice ? (
+                    <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs leading-5 text-emerald-800">
+                      {waitlistNotice}
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5">
+                      <input
+                        type="email"
+                        value={waitlistEmail}
+                        onChange={(e) => setWaitlistEmail(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault()
+                            void handleJoinWaitlist()
+                          }
+                        }}
+                        placeholder="you@example.com"
+                        aria-label="Email address for card payments notification"
+                        className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm outline-none focus:border-emerald-500"
+                      />
+
+                      {waitlistError && (
+                        <p role="alert" className="text-xs font-medium text-rose-600">
+                          {waitlistError}
+                        </p>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => void handleJoinWaitlist()}
+                        disabled={waitlistSubmitting}
+                        className="w-full rounded-xl bg-[#0B1D35] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#132c4f] disabled:opacity-60"
+                      >
+                        {waitlistSubmitting ? 'Saving...' : 'Notify me when available'}
+                      </button>
+                      <p className="text-center text-[11px] text-slate-400">
+                        We&apos;ll only email you when card payments launch. No charge is made.
+                      </p>
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMethod('mpesa')
+                      setError('')
+                      setWaitlistError('')
+                    }}
+                    className="w-full rounded-xl border border-emerald-200 bg-white px-4 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-50"
+                  >
+                    Pay with M-Pesa instead
+                  </button>
+                </div>
               )}
 
               {error && (
@@ -386,17 +484,15 @@ export default function CheckoutPage() {
                 </p>
               )}
 
-              <button
-                type="submit"
-                disabled={submitting || method === 'card'}
-                className="primary-button mt-6 w-full justify-center disabled:opacity-60"
-              >
-                {submitting
-                  ? 'Sending M-Pesa prompt...'
-                  : method === 'mpesa'
-                    ? 'Pay with M-Pesa'
-                    : 'Card coming soon'}
-              </button>
+              {method === 'mpesa' && (
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="primary-button mt-6 w-full justify-center disabled:opacity-60"
+                >
+                  {submitting ? 'Sending M-Pesa prompt...' : 'Pay with M-Pesa'}
+                </button>
+              )}
             </form>
           )}
 

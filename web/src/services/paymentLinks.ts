@@ -97,3 +97,21 @@ export function fetchPublicCheckoutStatus(
     { method: 'GET' },
   )
 }
+
+export interface PaymentMethodWaitlistResponse {
+  alreadyRegistered: boolean
+  message: string
+}
+
+export function joinCardWaitlist(
+  slug: string,
+  email: string,
+): Promise<PaymentMethodWaitlistResponse> {
+  return apiRequest<PaymentMethodWaitlistResponse>(
+    `/api/v1/pay/${encodeURIComponent(slug)}/waitlist`,
+    {
+      method: 'POST',
+      body: { feature: 'card', email },
+    },
+  )
+}
