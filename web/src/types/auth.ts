@@ -50,6 +50,17 @@ export interface MfaChallengeResponse {
 
 export type LoginApiResponse = AuthTokens | MfaChallengeResponse
 
+export function isMfaChallengeResponse(
+  response: LoginApiResponse,
+): response is MfaChallengeResponse {
+  return (
+    'mfaRequired' in response &&
+    response.mfaRequired === true &&
+    typeof response.mfaChallengeToken === 'string' &&
+    response.mfaChallengeToken.length > 0
+  )
+}
+
 export type LoginResult =
   | { mfaRequired: false; user: UserProfile }
   | { mfaRequired: true; challenge: MfaChallengeResponse }

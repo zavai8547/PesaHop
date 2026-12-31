@@ -1,14 +1,15 @@
-import type {
-  AuthTokens,
-  ChangePasswordPayload,
-  LoginApiResponse,
-  LoginPayload,
-  MessageResponse,
-  RegisterPayload,
-  RegisterResponse,
-  ResendMfaResponse,
-  ResetPasswordPayload,
-  UserProfile,
+import {
+  isMfaChallengeResponse,
+  type AuthTokens,
+  type ChangePasswordPayload,
+  type LoginApiResponse,
+  type LoginPayload,
+  type MessageResponse,
+  type RegisterPayload,
+  type RegisterResponse,
+  type ResendMfaResponse,
+  type ResetPasswordPayload,
+  type UserProfile,
 } from '../types/auth'
 import { apiRequest, clearTokens, getStoredTokens, saveTokens } from './api'
 
@@ -24,7 +25,7 @@ export async function loginUser(payload: LoginPayload): Promise<LoginApiResponse
     method: 'POST',
     body: payload,
   })
-  if (!('mfaRequired' in response)) {
+  if (!isMfaChallengeResponse(response)) {
     saveTokens(response)
   }
   return response
