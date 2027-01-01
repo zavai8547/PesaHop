@@ -8,6 +8,10 @@
   description: string
   status: 'Pending' | 'Successful' | 'Failed'
   createdAt: string
+  mpesaReceipt?: string | null
+  providerReference?: string | null
+  failureReason?: string | null
+  fee?: number
 }
 
 export interface DirectRequestSummary {

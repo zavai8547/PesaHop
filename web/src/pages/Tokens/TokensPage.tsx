@@ -15,14 +15,22 @@ import {
   ChevronLeft,
   ChevronRight,
   RefreshCw,
+  Smartphone,
+  Wallet,
+  Loader2,
   X,
+  XCircle,
 } from 'lucide-react'
 import SectionPage from '../../components/ui/SectionPage'
 import { ApiError } from '../../services/api'
 import {
   fetchMerchantTokens,
+  fetchTokenPurchaseStatus,
+  purchaseTokensWithMpesa,
   purchaseTokensWithWallet,
   type MerchantTokensResponse,
+  type PurchaseTokensMpesaResponse,
+  type TokenPurchaseStatusResponse,
 } from '../../services/tokens'
 
 const formatNumber = (value: number) => value.toLocaleString('en-KE')
@@ -75,6 +83,45 @@ export default function TokensPage() {
   const [message, setMessage] = useState('')
   const [messageType, setMessageType] = useState<'success' | 'error'>('success')
 
+  const [buyModalAmount, setBuyModalAmount] = useState<number | null>(null)
+  const [payMethod, setPayMethod] = useState<'mpesa' | 'wallet'>('mpesa')
+  const [mpesaPhone, setMpesaPhone] = useState('')
+  const [buyError, setBuyError] = useState('')
+  const [activeMpesa, setActiveMpesa] = useState<PurchaseTokensMpesaResponse | null>(null)
+  const [mpesaStatus, setMpesaStatus] = useState<TokenPurchaseStatusResponse | null>(null)
+  const [mpesaPollCount, setMpesaPollCount] = useState(0)
+  const [checkingMpesa, setCheckingMpesa] = useState(false)
+
+  useEffect(() => {
+    if (!activeMpesa) return
+    const current = mpesaStatus?.status ?? activeMpesa.status
+    if (current === 'Successful' || current === 'Failed') return
+    if (mpesaPollCount >= 30) return
+
+    const timer = window.setTimeout(() => {
+      setMpesaPollCount((c) => c + 1)
+      setCheckingMpesa(true)
+      fetchTokenPurchaseStatus(activeMpesa.reference)
+        .then((res) => {
+          setMpesaStatus(res)
+          if (res.status === 'Successful') {
+            setMessageType('success')
+            setMessage(
+              `${formatNumber(res.tokenQuantity)} service tokens added to your account${res.mpesaReceipt ? ` (${res.mpesaReceipt})` : ''}!`,
+            )
+            setPage(1)
+            setReloadTick((prev) => prev + 1)
+          }
+        })
+        .catch(() => {
+          // Keep polling quietly on transient network errors
+        })
+        .finally(() => setCheckingMpesa(false))
+    }, 4000)
+
+    return () => window.clearTimeout(timer)
+  }, [activeMpesa, mpesaStatus, mpesaPollCount])
+
   useEffect(() => {
     let active = true
 
@@ -122,39 +169,108 @@ export default function TokensPage() {
   const totalCredits = totalAwarded + totalPurchased + totalRefunded
   const lowBalance = !loading && account !== undefined && balance < lowBalanceThreshold
 
-  const handleBuyTokens = async (amount: number) => {
+  const openBuyModal = (amount: number) => {
     if (!Number.isInteger(amount) || amount < 1 || amount > 100_000) {
       setMessageType('error')
       setMessage('Enter a whole token amount between 1 and 100,000.')
       return
     }
+    setBuyModalAmount(amount)
+    setPayMethod('mpesa')
+    setBuyError('')
+    setActiveMpesa(null)
+    setMpesaStatus(null)
+    setMpesaPollCount(0)
+  }
 
-    const totalCost = amount * pricePerToken
-    const confirmed = window.confirm(
-      `Buy ${formatNumber(amount)} service tokens for ${formatCurrency(totalCost)} from your wallet balance?`,
-    )
-    if (!confirmed) return
+  const closeBuyModal = () => {
+    setBuyModalAmount(null)
+    setBuyError('')
+    setActiveMpesa(null)
+    setMpesaStatus(null)
+    setMpesaPollCount(0)
+  }
+
+  const handleConfirmPurchase = async () => {
+    if (!buyModalAmount) return
+    setBuyError('')
+    setMessage('')
+
+    const totalCost = buyModalAmount * pricePerToken
+
+    if (payMethod === 'wallet') {
+      setBuying(true)
+      try {
+        await purchaseTokensWithWallet(buyModalAmount, crypto.randomUUID())
+        setMessageType('success')
+        setMessage(
+          `${formatNumber(buyModalAmount)} service tokens purchased for ${formatCurrency(totalCost)} from your wallet.`,
+        )
+        setCustomAmount('')
+        setPage(1)
+        setReloadTick((prev) => prev + 1)
+        closeBuyModal()
+      } catch (error) {
+        setBuyError(
+          error instanceof ApiError ? error.message : 'Unable to complete your token purchase.',
+        )
+      } finally {
+        setBuying(false)
+      }
+      return
+    }
+
+    const compactPhone = mpesaPhone.trim().replace(/[\s-]/g, '')
+    if (!/^(?:\+254|254|0)[17]\d{8}$/.test(compactPhone)) {
+      setBuyError('Enter a valid Kenyan M-Pesa number, e.g. 0712345678 or 0112345678.')
+      return
+    }
 
     setBuying(true)
-    setMessage('')
     try {
-      await purchaseTokensWithWallet(amount, crypto.randomUUID())
-      setMessageType('success')
-      setMessage(
-        `${formatNumber(amount)} service tokens purchased for ${formatCurrency(totalCost)}.`,
-      )
+      const res = await purchaseTokensWithMpesa(buyModalAmount, compactPhone)
+      setActiveMpesa(res)
+      setMpesaStatus({
+        reference: res.reference,
+        status: res.status,
+        tokenQuantity: res.tokenQuantity,
+        amount: res.amount,
+        updatedAt: new Date().toISOString(),
+      })
+      setMpesaPollCount(0)
       setCustomAmount('')
-      setPage(1)
-      setReloadTick((prev) => prev + 1)
     } catch (error) {
-      setMessageType('error')
-      setMessage(
+      setBuyError(
         error instanceof ApiError
           ? error.message
-          : 'Unable to complete your token purchase.',
+          : 'Could not send M-Pesa prompt right now. Please try again.',
       )
     } finally {
       setBuying(false)
+    }
+  }
+
+  const handleManualMpesaCheck = async () => {
+    if (!activeMpesa) return
+    setCheckingMpesa(true)
+    setBuyError('')
+    try {
+      const res = await fetchTokenPurchaseStatus(activeMpesa.reference)
+      setMpesaStatus(res)
+      if (res.status === 'Successful') {
+        setMessageType('success')
+        setMessage(
+          `${formatNumber(res.tokenQuantity)} service tokens added to your account${res.mpesaReceipt ? ` (${res.mpesaReceipt})` : ''}!`,
+        )
+        setPage(1)
+        setReloadTick((prev) => prev + 1)
+      }
+    } catch (error) {
+      setBuyError(
+        error instanceof ApiError ? error.message : 'Unable to check payment status.',
+      )
+    } finally {
+      setCheckingMpesa(false)
     }
   }
 
@@ -350,7 +466,7 @@ export default function TokensPage() {
           <div>
             <h3 className="font-bold text-slate-900">Buy tokens</h3>
             <p className="mt-1 text-sm text-slate-500">
-              Select a package or enter a custom amount. Purchases are deducted from your available wallet balance ({formatCurrency(pricePerToken)} per token).
+              Select a package or enter a custom amount. Pay directly via <strong>M-Pesa STK Push</strong> or from your available wallet balance ({formatCurrency(pricePerToken)} per token).
             </p>
           </div>
           <Link to="/wallet" className="text-xs font-semibold text-emerald-700 hover:underline">
@@ -373,7 +489,7 @@ export default function TokensPage() {
               </p>
               <button
                 disabled={buying}
-                onClick={() => void handleBuyTokens(amount)}
+                onClick={() => openBuyModal(amount)}
                 className="mt-5 w-full rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
               >
                 Buy {formatNumber(amount)} tokens
@@ -404,7 +520,7 @@ export default function TokensPage() {
             </div>
             <button
               disabled={buying}
-              onClick={() => void handleBuyTokens(Number(customAmount))}
+              onClick={() => openBuyModal(Number(customAmount))}
               className="rounded-xl bg-emerald-600 px-6 py-3 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
             >
               {buying ? 'Processing...' : 'Buy custom amount'}
@@ -593,6 +709,197 @@ export default function TokensPage() {
           </div>
         </div>
       </div>
+
+      {buyModalAmount !== null && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">
+                  Buy {formatNumber(buyModalAmount)} service tokens
+                </h3>
+                <p className="mt-1 text-sm text-slate-500">
+                  Total:{' '}
+                  <strong className="text-slate-900">
+                    {formatCurrency(buyModalAmount * pricePerToken)}
+                  </strong>{' '}
+                  ({formatCurrency(pricePerToken)} per token)
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closeBuyModal}
+                aria-label="Close purchase modal"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            {activeMpesa && (mpesaStatus?.status ?? activeMpesa.status) === 'Successful' ? (
+              <div className="mt-6 text-center">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+                  <CheckCircle2 size={28} />
+                </div>
+                <p className="mt-3 text-base font-bold text-slate-900">Tokens added!</p>
+                <p className="mt-1 text-sm text-slate-600">
+                  {formatNumber(activeMpesa.tokenQuantity)} service tokens have been credited to your account.
+                </p>
+                {mpesaStatus?.mpesaReceipt && (
+                  <p className="mt-2 font-mono text-xs font-semibold text-emerald-700">
+                    M-Pesa Receipt: {mpesaStatus.mpesaReceipt}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  onClick={closeBuyModal}
+                  className="mt-6 w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
+                >
+                  Done
+                </button>
+              </div>
+            ) : activeMpesa && (mpesaStatus?.status ?? activeMpesa.status) === 'Failed' ? (
+              <div className="mt-6 text-center">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-50 text-rose-600">
+                  <XCircle size={28} />
+                </div>
+                <p className="mt-3 text-base font-bold text-slate-900">Payment not completed</p>
+                <p className="mt-1 text-sm text-slate-600">
+                  {mpesaStatus?.failureReason ||
+                    'The M-Pesa prompt was cancelled or timed out. No tokens were charged.'}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveMpesa(null)
+                    setMpesaStatus(null)
+                    setMpesaPollCount(0)
+                    setBuyError('')
+                  }}
+                  className="mt-6 w-full rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800"
+                >
+                  Try again
+                </button>
+              </div>
+            ) : activeMpesa ? (
+              <div className="mt-6 text-center">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+                  <Loader2 size={24} className="animate-spin" />
+                </div>
+                <p className="mt-3 text-base font-bold text-slate-900">Check your phone</p>
+                <p className="mt-1 text-sm text-slate-600">
+                  Enter your M-Pesa PIN for{' '}
+                  <strong>{formatCurrency(activeMpesa.amount)}</strong> sent to{' '}
+                  <strong>{activeMpesa.phoneNumber}</strong>.
+                </p>
+                <p className="mt-2 font-mono text-xs text-slate-400">
+                  Ref: {activeMpesa.reference}
+                </p>
+                {buyError && (
+                  <p role="alert" className="mt-3 rounded-lg bg-rose-50 p-2.5 text-xs text-rose-700">
+                    {buyError}
+                  </p>
+                )}
+                <div className="mt-5 space-y-2">
+                  <button
+                    type="button"
+                    disabled={checkingMpesa}
+                    onClick={() => void handleManualMpesaCheck()}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                  >
+                    <RefreshCw size={15} className={checkingMpesa ? 'animate-spin' : ''} />
+                    {checkingMpesa ? 'Checking...' : 'Check payment status'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={closeBuyModal}
+                    className="w-full rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                  >
+                    Close (check later in history)
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-5 space-y-4">
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPayMethod('mpesa')
+                      setBuyError('')
+                    }}
+                    className={`flex items-center justify-center gap-2 rounded-xl border p-3 text-sm font-semibold ${
+                      payMethod === 'mpesa'
+                        ? 'border-emerald-500 bg-emerald-50 text-emerald-700'
+                        : 'border-slate-200 text-slate-600'
+                    }`}
+                  >
+                    <Smartphone size={17} /> M-Pesa
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPayMethod('wallet')
+                      setBuyError('')
+                    }}
+                    className={`flex items-center justify-center gap-2 rounded-xl border p-3 text-sm font-semibold ${
+                      payMethod === 'wallet'
+                        ? 'border-slate-900 bg-slate-100 text-slate-900'
+                        : 'border-slate-200 text-slate-600'
+                    }`}
+                  >
+                    <Wallet size={17} /> Wallet
+                  </button>
+                </div>
+
+                {payMethod === 'mpesa' ? (
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500">
+                      M-Pesa phone number
+                    </label>
+                    <input
+                      type="tel"
+                      value={mpesaPhone}
+                      onChange={(e) => setMpesaPhone(e.target.value)}
+                      placeholder="0712345678"
+                      className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-emerald-500"
+                    />
+                    <p className="mt-1.5 text-xs text-slate-400">
+                      You&apos;ll receive an M-Pesa prompt on this phone. Tokens are credited automatically once confirmed.
+                    </p>
+                  </div>
+                ) : (
+                  <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-5 text-slate-600">
+                    {formatCurrency(buyModalAmount * pricePerToken)} will be deducted instantly from
+                    your available PesaHop wallet balance.
+                  </p>
+                )}
+
+                {buyError && (
+                  <p role="alert" className="rounded-xl bg-rose-50 p-3 text-xs font-medium text-rose-700">
+                    {buyError}
+                  </p>
+                )}
+
+                <button
+                  type="button"
+                  disabled={buying}
+                  onClick={() => void handleConfirmPurchase()}
+                  className="w-full rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                >
+                  {buying
+                    ? payMethod === 'mpesa'
+                      ? 'Sending M-Pesa prompt...'
+                      : 'Processing...'
+                    : payMethod === 'mpesa'
+                      ? `Pay ${formatCurrency(buyModalAmount * pricePerToken)} with M-Pesa`
+                      : `Pay ${formatCurrency(buyModalAmount * pricePerToken)} from wallet`}
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </SectionPage>
   )
 }
